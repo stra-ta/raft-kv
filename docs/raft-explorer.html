@@ -4,40 +4,41 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b0d11">
-<meta name="description" content="raft-kv: deterministic Rust Raft simulator traces. Step through leader election, log replication, leader failover, and network partition.">
-<title>raft-kv | Raft Trace Explorer</title>
+<meta name="theme-color" content="#0a0c10">
+<meta name="description" content="raft-kv: deterministic Rust Raft cluster visualizer. Election, replication, failover, and network partition.">
+<title>raft-kv | Raft Visualizer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0D11'/%3E%3Ccircle cx='16' cy='8.5' r='3' fill='%2386C5A2'/%3E%3Ccircle cx='9' cy='21.5' r='2.5' fill='none' stroke='%2398A2B3' stroke-width='1.8'/%3E%3Ccircle cx='23' cy='21.5' r='2.5' fill='none' stroke='%2398A2B3' stroke-width='1.8'/%3E%3Cline x1='14.5' y1='11.2' x2='10.4' y2='19.2' stroke='%2386C5A2' stroke-width='1.5' stroke-opacity='.7'/%3E%3Cline x1='17.5' y1='11.2' x2='21.6' y2='19.2' stroke='%2386C5A2' stroke-width='1.5' stroke-opacity='.7'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230A0C10'/%3E%3Ccircle cx='16' cy='8.5' r='3' fill='%2386C5A2'/%3E%3Ccircle cx='9' cy='21.5' r='2.5' fill='none' stroke='%2398A2B3' stroke-width='1.8'/%3E%3Ccircle cx='23' cy='21.5' r='2.5' fill='none' stroke='%2398A2B3' stroke-width='1.8'/%3E%3Cline x1='14.5' y1='11.2' x2='10.4' y2='19.2' stroke='%2386C5A2' stroke-width='1.5' stroke-opacity='.75'/%3E%3Cline x1='17.5' y1='11.2' x2='21.6' y2='19.2' stroke='%2386C5A2' stroke-width='1.5' stroke-opacity='.75'/%3E%3C/svg%3E">
 <style>
   :root {
     color-scheme: dark;
-    --bg: #0b0d11;
-    --surface: #12151d;
-    --surface-2: #171b24;
-    --surface-3: #1f2532;
+    --bg: #0a0c10;
+    --stage: #0e1118;
+    --surface: #121620;
+    --surface-2: #171c28;
+    --surface-3: #1f2636;
     --line: rgba(255, 255, 255, 0.08);
-    --line-soft: rgba(255, 255, 255, 0.05);
-    --line-strong: rgba(255, 255, 255, 0.15);
-    --ink: #f1f3f7;
-    --ink-2: #cad0dc;
+    --line-soft: rgba(255, 255, 255, 0.045);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --ink: #f3f5f9;
+    --ink-2: #cbd1dd;
     --secondary: #98a2b3;
-    --muted: #7c8698;
-    --faint: #555f71;
+    --muted: #768195;
+    --faint: #4f586a;
     --good: #86c5a2;
-    --good-bg: rgba(134, 197, 162, 0.12);
-    --good-border: rgba(134, 197, 162, 0.34);
-    --warn: #d9b46a;
-    --warn-bg: rgba(217, 180, 106, 0.12);
-    --warn-border: rgba(217, 180, 106, 0.34);
-    --bad: #e3847d;
-    --bad-bg: rgba(227, 132, 125, 0.12);
-    --bad-border: rgba(227, 132, 125, 0.34);
-    --info: #85afdc;
-    --info-bg: rgba(133, 175, 220, 0.10);
-    --info-border: rgba(133, 175, 220, 0.30);
+    --good-bg: rgba(134, 197, 162, 0.13);
+    --good-border: rgba(134, 197, 162, 0.38);
+    --warn: #dfb96d;
+    --warn-bg: rgba(223, 185, 109, 0.13);
+    --warn-border: rgba(223, 185, 109, 0.38);
+    --bad: #e3837b;
+    --bad-bg: rgba(227, 131, 123, 0.13);
+    --bad-border: rgba(227, 131, 123, 0.38);
+    --info: #85b0df;
+    --info-bg: rgba(133, 176, 223, 0.12);
+    --info-border: rgba(133, 176, 223, 0.34);
     --sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
@@ -48,13 +49,13 @@
     margin: 0;
     background: var(--bg);
     color: var(--ink-2);
-    font: 14px/1.56 var(--sans);
+    font: 14px/1.55 var(--sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     background-image:
-      radial-gradient(ellipse 920px 420px at 50% -140px, rgba(134, 197, 162, 0.055), transparent 72%),
-      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.032) 1px, transparent 0);
-    background-size: 100% 100%, 28px 28px;
+      radial-gradient(ellipse 960px 460px at 50% -130px, rgba(134, 197, 162, 0.065), transparent 70%),
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.028) 1px, transparent 0);
+    background-size: 100% 100%, 30px 30px;
     background-attachment: fixed;
     min-height: 100vh;
   }
@@ -72,45 +73,35 @@
     position: sticky;
     top: 0;
     z-index: 40;
-    background: rgba(11, 13, 17, 0.88);
+    background: rgba(10, 12, 16, 0.86);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--line);
   }
 
   .topbar-inner {
-    width: min(100% - 36px, 1140px);
+    width: min(100% - 36px, 980px);
     margin: 0 auto;
-    height: 52px;
+    height: 50px;
     display: flex;
     align-items: stretch;
     justify-content: space-between;
-    gap: 18px;
-  }
-
-  .topbar-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    flex: none;
+    gap: 16px;
   }
 
   .wordmark {
+    display: inline-flex;
+    align-items: center;
     font: 600 14.5px/1 var(--mono);
     letter-spacing: -0.02em;
     color: var(--ink);
   }
   .wordmark-dot { color: var(--good); }
 
-  .topbar-tag {
-    font: 400 11.5px/1 var(--mono);
-    color: var(--faint);
-  }
-
   .tabs {
     display: flex;
     align-items: stretch;
-    gap: 6px;
+    gap: 4px;
     margin: 0 auto;
     overflow-x: auto;
     scrollbar-width: none;
@@ -121,34 +112,27 @@
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 0 12px;
+    padding: 0 13px;
     border: 0;
     background: transparent;
     color: var(--muted);
     font: 500 13px/1 var(--sans);
     white-space: nowrap;
     cursor: pointer;
-    transition: color 120ms ease-out;
+    transition: color 140ms ease;
   }
   .tab:hover { color: var(--ink-2); }
   .tab.active { color: var(--ink); }
   .tab.active::after {
     content: "";
     position: absolute;
-    left: 8px;
-    right: 8px;
+    left: 10px;
+    right: 10px;
     bottom: 0;
     height: 2px;
     background: var(--good);
     border-radius: 2px 2px 0 0;
   }
-  .tab-idx {
-    font: 500 10.5px/1 var(--mono);
-    color: var(--faint);
-    font-variant-numeric: tabular-nums;
-  }
-  .tab.active .tab-idx { color: var(--muted); }
 
   .topbar-links {
     display: inline-flex;
@@ -162,61 +146,249 @@
     color: var(--muted);
     text-decoration: none;
     white-space: nowrap;
-    transition: color 120ms ease-out;
+    transition: color 120ms ease;
   }
   .nav-link:hover { color: var(--ink); }
 
   .nav-sep {
     width: 1px;
-    height: 14px;
+    height: 13px;
     background: var(--line-strong);
   }
 
+  /* Centered editorial container */
   main {
-    width: min(100% - 36px, 1140px);
+    width: min(100% - 36px, 980px);
     margin: 0 auto;
-    padding: 24px 0 48px;
+    padding: 34px 0 64px;
   }
 
-  /* Header */
   .hero {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 14px 24px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
+    text-align: center;
+    margin: 0 auto 22px;
+    max-width: 820px;
   }
 
   h1 {
-    margin: 0 0 5px;
-    font-size: clamp(21px, 2.2vw, 25px);
-    line-height: 1.18;
-    letter-spacing: -0.03em;
+    margin: 0 0 8px;
+    font-size: clamp(2.15rem, 4vw, 3.15rem);
     font-weight: 600;
+    letter-spacing: -0.038em;
+    line-height: 1.05;
     color: var(--ink);
   }
 
-  .description {
-    margin: 0;
-    max-width: 76ch;
+  .deck {
+    margin: 0 auto;
+    max-width: 68ch;
     color: var(--secondary);
-    font-size: 13.5px;
-    line-height: 1.54;
+    font-size: 14.5px;
+    line-height: 1.5;
   }
 
-  /* Transport strip */
+  /* Big centered visualizer stage */
+  .stage-card {
+    position: relative;
+    background: var(--stage);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.035),
+      0 20px 60px rgba(0, 0, 0, 0.42);
+  }
+
+  .stage-hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line-soft);
+    background: rgba(18, 22, 32, 0.55);
+  }
+
+  .hud-metrics {
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+    font: 400 12px/1 var(--mono);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-metrics b {
+    color: var(--ink);
+    font-weight: 600;
+    margin-left: 4px;
+  }
+  .hud-metrics .ok { color: var(--good); }
+  .hud-metrics .warn { color: var(--warn); }
+
+  .hud-client {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 500 11.5px/1 var(--mono);
+    padding: 4px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--ink-2);
+    transition: opacity 200ms ease, border-color 200ms ease;
+  }
+  .hud-client.is-hidden { opacity: 0; pointer-events: none; }
+  .hud-client.waiting { border-color: var(--warn-border); color: var(--warn); background: var(--warn-bg); }
+  .hud-client.committed { border-color: var(--good-border); color: var(--good); background: var(--good-bg); }
+  .hud-client.refused { border-color: var(--bad-border); color: var(--bad); background: var(--bad-bg); }
+  .hud-client .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .stage-canvas {
+    position: relative;
+    padding: 8px 12px 4px;
+    background:
+      radial-gradient(ellipse 620px 300px at 54% 50%, rgba(134, 197, 162, 0.045), transparent 72%);
+  }
+
+  .cluster-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 390px;
+  }
+
+  /* SVG node & link motion transitions */
+  .mesh-edge {
+    stroke: rgba(255, 255, 255, 0.045);
+    stroke-width: 1;
+    fill: none;
+  }
+
+  .active-edge {
+    fill: none;
+    stroke-linecap: round;
+    transition: stroke 260ms ease, stroke-opacity 260ms ease, stroke-width 260ms ease;
+  }
+
+  .node-g {
+    transition: opacity 280ms ease;
+  }
+  .node-g.is-stopped { opacity: 0.48; }
+
+  .node-shell {
+    transition: fill 260ms ease, stroke 260ms ease, stroke-width 200ms ease;
+  }
+
+  .node-pulse {
+    fill: none;
+    stroke: var(--good);
+    stroke-width: 1.4;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .node-g.is-leader .node-pulse {
+    animation: leaderPulse 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .node-timer {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.25;
+    stroke-dasharray: 6 10;
+    opacity: 0;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: opacity 250ms ease;
+  }
+  .node-g.is-waiting-timer .node-timer {
+    opacity: 0.45;
+    animation: spinSlow 9s linear infinite;
+  }
+
+  .quorum-arc {
+    fill: none;
+    stroke: var(--warn);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
+  }
+
+  .partition-wall {
+    opacity: 0;
+    transition: opacity 340ms ease;
+    pointer-events: none;
+  }
+  .partition-wall.is-active {
+    opacity: 1;
+  }
+  .partition-line {
+    fill: none;
+    stroke: var(--bad);
+    stroke-width: 1.8;
+    stroke-dasharray: 6 6;
+    animation: marchDown 1.1s linear infinite;
+  }
+
+  .client-g {
+    transition: opacity 260ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .client-g.is-hidden {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+
+  @keyframes leaderPulse {
+    0% { transform: scale(1); opacity: 0.48; }
+    100% { transform: scale(1.62); opacity: 0; }
+  }
+  @keyframes spinSlow {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes marchDown {
+    to { stroke-dashoffset: -24; }
+  }
+  @keyframes captionFade {
+    from { opacity: 0.35; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes cellPop {
+    0% { transform: scale(0.94); border-color: var(--ink); }
+    100% { transform: scale(1); }
+  }
+
+  .stage-caption {
+    padding: 13px 20px;
+    border-top: 1px solid var(--line-soft);
+    background: rgba(18, 22, 32, 0.45);
+    text-align: center;
+    font-size: 13.5px;
+    color: var(--ink);
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stage-caption span.is-fresh {
+    animation: captionFade 200ms ease-out;
+  }
+
+  /* Centered compact transport bar */
   .transport {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
+    margin: 14px 0 22px;
+    padding: 9px 14px;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 9px 12px;
-    margin: 0 0 12px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+    border-radius: 9px;
   }
 
   .btn-group {
@@ -233,33 +405,38 @@
     background: transparent;
     border: 0;
     border-right: 1px solid var(--line);
-    padding: 7px 11px;
+    padding: 7px 12px;
     cursor: pointer;
-    transition: background 110ms ease-out, color 110ms ease-out;
+    transition: background 110ms ease, color 110ms ease;
   }
   .control:last-child { border-right: 0; }
   .control:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
   .control.is-primary { color: var(--good); }
-  .control:disabled { opacity: 0.36; cursor: default; }
+  .control:disabled { opacity: 0.34; cursor: default; }
 
   .scrubber-wrap {
-    flex: 1 1 180px;
+    flex: 1 1 200px;
     display: flex;
     align-items: center;
-    gap: 10px;
     min-width: 150px;
-    padding: 0 4px;
   }
 
-  input[type=range] {
+  #scrubber {
     -webkit-appearance: none;
     appearance: none;
+    width: 100%;
     height: 4px;
     border-radius: 2px;
-    background: var(--surface-3);
+    background: linear-gradient(
+      to right,
+      var(--good) 0%,
+      var(--good) var(--pct, 0%),
+      var(--surface-3) var(--pct, 0%),
+      var(--surface-3) 100%
+    );
     cursor: pointer;
   }
-  input[type=range]::-webkit-slider-thumb {
+  #scrubber::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: 13px;
@@ -269,7 +446,7 @@
     border: 2px solid var(--bg);
     box-shadow: 0 0 0 1px var(--good-border);
   }
-  input[type=range]::-moz-range-thumb {
+  #scrubber::-moz-range-thumb {
     width: 13px;
     height: 13px;
     border-radius: 3px;
@@ -277,94 +454,48 @@
     border: 2px solid var(--bg);
   }
 
-  #scrubber { width: 100%; }
-  #speed { width: 84px; }
-
-  .speed-box {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding-left: 8px;
-    border-left: 1px solid var(--line);
+  .speed-toggle {
+    font: 500 11.5px/1 var(--mono);
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: var(--surface-2);
+    color: var(--secondary);
+    cursor: pointer;
+    transition: border-color 110ms ease, color 110ms ease;
   }
-  .speed-box label,
-  .speed-label {
-    font: 400 11px/1 var(--mono);
-    color: var(--muted);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
+  .speed-toggle:hover { border-color: var(--line-strong); color: var(--ink); }
 
   .counters {
-    margin-left: auto;
     display: inline-flex;
     align-items: center;
-    gap: 14px;
-    padding-left: 10px;
-    border-left: 1px solid var(--line);
+    gap: 12px;
     font: 400 11.5px/1 var(--mono);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
   .counters b { color: var(--ink); font-weight: 600; }
 
-  /* Active event narrative */
-  .step-event {
-    margin: 0 0 14px;
-    padding: 10px 14px;
-    border: 1px solid var(--line);
-    border-left: 3px solid var(--good);
+  /* Full-width synchronized log ledger */
+  .ledger-panel {
     background: var(--surface);
-    border-radius: 6px;
-    font-size: 13.5px;
-    color: var(--ink);
-    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+
+  .ledger-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-  }
-
-  .step-event-badge {
-    flex: none;
-    font: 500 10.5px/1 var(--mono);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    padding: 3px 6px;
-    border-radius: 3px;
-    color: var(--muted);
-    background: var(--surface-2);
-    border: 1px solid var(--line);
-  }
-
-  /* Board */
-  .board {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 288px;
-    gap: 14px;
-    align-items: start;
-  }
-
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 8px;
-    padding: 16px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
-  }
-
-  .panel-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
     flex-wrap: wrap;
     margin-bottom: 12px;
   }
 
-  .panel-title {
+  .section-label {
     margin: 0;
-    font: 600 10.5px/1 var(--mono);
+    font: 600 11px/1 var(--mono);
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--muted);
@@ -373,116 +504,48 @@
   .legend {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     font: 400 11px/1 var(--mono);
     color: var(--muted);
   }
   .legend-item { display: inline-flex; align-items: center; gap: 5px; }
-  .swatch {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    display: inline-block;
-  }
-  .swatch.stored { border: 1px dashed var(--line-strong); background: transparent; }
-  .swatch.committed { border: 1.5px solid var(--good); background: transparent; }
-  .swatch.applied { border: 1px solid var(--good-border); background: rgba(134, 197, 162, 0.24); }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+  .swatch.stored { border: 1px dashed var(--line-strong); }
+  .swatch.committed { border: 1.5px solid var(--good); }
+  .swatch.applied { border: 1px solid var(--good-border); background: rgba(134, 197, 162, 0.25); }
 
-  /* Compact cluster topology strip */
-  .topo-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    flex-wrap: wrap;
-    padding: 10px 14px;
-    margin-bottom: 12px;
-    border: 1px solid var(--line-soft);
-    border-radius: 6px;
-    background: var(--bg);
-  }
-
-  .topo-svg {
-    display: block;
-    width: 340px;
-    max-width: 100%;
-    height: 52px;
-  }
-
-  .topo-stats {
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
-    font: 400 11.5px/1 var(--mono);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  .topo-stats b { color: var(--ink); font-weight: 600; }
-  .topo-quorum-ok { color: var(--good); }
-  .topo-quorum-warn { color: var(--warn); }
-
-  /* Client strip */
-  .client {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 12px;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--surface-2);
-    margin: 0 0 12px;
-    font: 400 12px/1.4 var(--mono);
-  }
-  .client.hidden { display: none; }
-  .client .k {
-    color: var(--muted);
-    text-transform: uppercase;
-    font-size: 10.5px;
-    letter-spacing: 0.06em;
-  }
-  .client .cmd { color: var(--ink); font-weight: 500; }
-  .client .st { margin-left: auto; text-align: right; font-weight: 500; }
-  .client.waiting { border-left: 3px solid var(--warn); }
-  .client.waiting .st { color: var(--warn); }
-  .client.committed { border-left: 3px solid var(--good); }
-  .client.committed .st { color: var(--good); }
-  .client.refused { border-left: 3px solid var(--bad); }
-  .client.refused .st { color: var(--bad); }
-
-  /* Replicated log matrix */
-  .node, .ruler-row {
+  .node-row, .ruler-row {
     display: grid;
-    grid-template-columns: 132px 116px minmax(0, 1fr) 74px;
-    gap: 8px;
+    grid-template-columns: 146px 128px minmax(0, 1fr) 120px;
+    gap: 10px;
     align-items: center;
-    padding: 8px 10px;
+    padding: 8px 12px;
     border: 1px solid var(--line-soft);
     border-radius: 6px;
     background: var(--surface-2);
+    transition: border-color 200ms ease, background 200ms ease, opacity 200ms ease;
   }
-  .node + .node { margin-top: 5px; }
-  .node.is-leader { border-color: var(--good-border); background: rgba(134, 197, 162, 0.045); }
-  .node.is-stopped { opacity: 0.52; border-style: dashed; }
+  .node-row + .node-row { margin-top: 6px; }
+  .node-row.is-leader { border-color: var(--good-border); background: rgba(134, 197, 162, 0.05); }
+  .node-row.is-stopped { opacity: 0.48; border-style: dashed; }
+
   .ruler-row {
     border-color: transparent;
     background: transparent;
-    padding: 0 10px 4px;
+    padding: 0 12px 4px;
     color: var(--faint);
     font: 500 10.5px/1 var(--mono);
     text-transform: uppercase;
     letter-spacing: 0.05em;
   }
 
-  .ident { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .nid { font: 500 12px/1 var(--mono); color: var(--ink); white-space: nowrap; }
+  .ident { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .nid { font: 500 12.5px/1 var(--mono); color: var(--ink); white-space: nowrap; }
 
   .role {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
     font: 600 9.5px/1 var(--mono);
-    letter-spacing: 0.05em;
-    padding: 2px 5px;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
     border-radius: 3px;
     border: 1px solid var(--line);
     background: var(--surface);
@@ -494,98 +557,125 @@
   .role.stopped { color: var(--bad); background: var(--bad-bg); border-color: var(--bad-border); }
 
   .meta {
-    font: 400 11px/1.45 var(--mono);
+    font: 400 11px/1.4 var(--mono);
     color: var(--muted);
-    min-width: 0;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  .cells { display: flex; flex-wrap: nowrap; gap: 5px; padding: 1px 0; overflow-x: auto; scrollbar-width: none; }
+  .cells { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; }
   .cells::-webkit-scrollbar { display: none; }
+
   .cell {
-    flex: 1 1 78px;
-    min-width: 72px;
-    max-width: 108px;
-    height: 24px;
+    flex: 0 0 104px;
+    height: 26px;
     display: flex;
     align-items: center;
-    padding: 0 7px;
+    padding: 0 8px;
     border-radius: 4px;
     border: 1px dashed var(--line-strong);
     background: rgba(255, 255, 255, 0.015);
     color: var(--ink-2);
-    font: 400 10.5px/1 var(--mono);
+    font: 400 11px/1 var(--mono);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .cell.committed { border-style: solid; border-color: var(--good); color: var(--ink); }
   .cell.applied { border-style: solid; border-color: var(--good-border); background: var(--good-bg); color: var(--good); font-weight: 500; }
-  .cell.ruler { border-color: transparent; background: transparent; justify-content: center; padding: 0; color: var(--faint); height: 18px; }
+  .cell.ruler { border-color: transparent; background: transparent; justify-content: center; padding: 0; color: var(--faint); height: 16px; }
+  .cell.is-fresh { animation: cellPop 260ms ease-out; }
+  .cell.is-replaced { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); }
 
-  .empty { font: 400 11px/25px var(--mono); color: var(--faint); }
+  .empty { font: 400 11px/26px var(--mono); color: var(--faint); }
 
   .counts {
     text-align: right;
-    font: 400 11px/1.55 var(--mono);
+    font: 400 11px/1 var(--mono);
     color: var(--muted);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
-  .counts span { display: block; }
   .counts b { color: var(--ink); font-weight: 600; }
 
-  /* Event log */
-  .events-panel {
-    max-height: 520px;
-    display: flex;
-    flex-direction: column;
+  /* De-clustered walkthrough drawers below fold */
+  .walkthrough-stack {
+    margin-top: 28px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
   }
 
+  .drawer {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+
+  .drawer > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font: 500 13px/1 var(--sans);
+    color: var(--ink-2);
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .drawer > summary::-webkit-details-marker { display: none; }
+  .drawer > summary:hover { background: var(--surface-2); color: var(--ink); }
+  .drawer-meta {
+    font: 400 11px/1 var(--mono);
+    color: var(--muted);
+  }
+
+  .drawer-body {
+    padding: 14px 16px 16px;
+    border-top: 1px solid var(--line-soft);
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--secondary);
+  }
+  .drawer-body p { margin: 0 0 10px; }
+  .drawer-body p:last-child { margin-bottom: 0; }
+  .drawer-note { font-size: 12px; color: var(--muted); }
+
   .events {
+    max-height: 290px;
     overflow-y: auto;
-    flex: 1;
-    min-height: 140px;
-    margin-top: 8px;
+    display: grid;
+    gap: 2px;
   }
 
   .event {
     width: 100%;
     text-align: left;
     border: 0;
-    border-bottom: 1px solid var(--line-soft);
     background: transparent;
     display: grid;
     grid-template-columns: 56px 1fr;
     gap: 10px;
-    padding: 7px 6px;
+    padding: 6px 8px;
     border-radius: 4px;
     font-size: 12px;
-    line-height: 1.46;
+    line-height: 1.45;
     color: var(--muted);
     cursor: pointer;
-    transition: background 100ms ease-out, color 100ms ease-out;
+    transition: background 100ms ease, color 100ms ease;
   }
   .event:hover { background: var(--surface-2); color: var(--ink-2); }
-  .event:last-child { border-bottom: 0; }
-  .event time {
-    font: 400 11px/1.46 var(--mono);
-    color: var(--faint);
-    font-variant-numeric: tabular-nums;
-  }
+  .event time { font: 400 11px/1.45 var(--mono); color: var(--faint); font-variant-numeric: tabular-nums; }
   .event.note { color: var(--ink-2); }
   .event.note time { color: var(--good); }
-  .event.is-current {
-    background: var(--surface-2);
-    color: var(--ink);
-    box-shadow: inset 2px 0 0 var(--good);
-  }
+  .event.is-current { background: var(--surface-2); color: var(--ink); box-shadow: inset 2px 0 0 var(--good); }
 
-  /* Footer */
   .colophon {
-    margin-top: 28px;
+    margin-top: 34px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
     display: flex;
@@ -593,17 +683,17 @@
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
-    color: var(--muted);
     font-size: 12px;
+    color: var(--muted);
   }
-  .colophon p { margin: 0; max-width: 70ch; }
+
   .keys {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     font: 400 11px/1 var(--mono);
-    color: var(--muted);
   }
+
   kbd {
     display: inline-flex;
     align-items: center;
@@ -618,24 +708,17 @@
     font: 500 10px/1 var(--mono);
   }
 
-  @media (max-width: 980px) {
-    .board { grid-template-columns: 1fr; }
-    .events-panel { max-height: 360px; }
-    .topbar-inner { height: auto; min-height: 52px; padding-block: 8px; flex-wrap: wrap; }
+  @media (max-width: 820px) {
+    .walkthrough-stack { grid-template-columns: 1fr; }
+    .topbar-inner { height: auto; min-height: 50px; padding-block: 8px; flex-wrap: wrap; }
     .tabs { margin: 0; }
     .tab { padding: 8px 10px; }
-  }
-
-  @media (max-width: 760px) {
-    .topbar-tag { display: none; }
-    .node { grid-template-columns: 1fr auto; grid-template-areas: "ident counts" "meta meta" "cells cells"; }
-    .node .ident { grid-area: ident; }
-    .node .meta { grid-area: meta; }
-    .node .cells { grid-area: cells; }
-    .node .counts { grid-area: counts; }
+    .node-row { grid-template-columns: 1fr auto; grid-template-areas: "ident counts" "meta meta" "cells cells"; }
+    .node-row .ident { grid-area: ident; }
+    .node-row .meta { grid-area: meta; }
+    .node-row .cells { grid-area: cells; }
+    .node-row .counts { grid-area: counts; }
     .ruler-row { display: none; }
-    .counters { margin-left: 0; padding-left: 0; border-left: 0; width: 100%; }
-    .speed-box { padding-left: 0; border-left: 0; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -646,10 +729,7 @@
 <body>
 <header class="topbar">
   <div class="topbar-inner">
-    <div class="topbar-brand">
-      <span class="wordmark">raft-kv<span class="wordmark-dot">.</span></span>
-      <span class="topbar-tag">Rust simulator traces</span>
-    </div>
+    <span class="wordmark">raft-kv<span class="wordmark-dot">.</span></span>
     <nav class="tabs" id="scenarios" aria-label="Scenarios"></nav>
     <div class="topbar-links">
       <a class="nav-link" href="https://wheevu.dev/software">&larr; Portfolio</a>
@@ -661,85 +741,131 @@
 
 <main>
   <section class="hero">
-    <div>
-      <h1>Watch a Raft cluster agree</h1>
-      <p class="description" id="description"></p>
+    <h1>Watch a Raft cluster agree.</h1>
+    <p class="deck" id="scenarioDeck"></p>
+  </section>
+
+  <section class="stage-card" aria-label="Interactive Raft cluster topology">
+    <div class="stage-hud">
+      <div class="hud-metrics" id="hudMetrics"></div>
+      <div class="hud-client is-hidden" id="hudClient"></div>
+    </div>
+
+    <div class="stage-canvas">
+      <svg class="cluster-svg" id="clusterSvg" viewBox="0 0 920 368" role="img" aria-label="Five-node Raft cluster topology and animated messages"></svg>
+    </div>
+
+    <div class="stage-caption" aria-live="polite">
+      <span id="currentEvent">initial state</span>
     </div>
   </section>
 
   <div class="transport">
     <div class="btn-group" role="group" aria-label="Playback controls">
-      <button type="button" class="control" id="reset" title="Back to the first sample">Reset</button>
-      <button type="button" class="control" id="back" title="Previous sample">Back</button>
+      <button type="button" class="control" id="reset" title="Restart scenario">Reset</button>
+      <button type="button" class="control" id="back" title="Previous step">&larr;</button>
       <button type="button" class="control is-primary" id="play" title="Play or pause">Play</button>
-      <button type="button" class="control" id="step" title="Next sample">Step</button>
+      <button type="button" class="control" id="step" title="Next step">&rarr;</button>
     </div>
     <div class="scrubber-wrap">
-      <input id="scrubber" type="range" min="0" max="1" value="0" aria-label="Trace step scrubber">
+      <input id="scrubber" type="range" min="0" max="1" value="0" aria-label="Trace step">
     </div>
-    <div class="speed-box">
-      <label for="speed">Speed</label>
-      <input id="speed" type="range" min="100" max="1600" value="600" step="100">
-      <span class="speed-label" id="speedLabel">600 ms</span>
-    </div>
+    <button type="button" class="speed-toggle" id="speedBtn" title="Cycle playback speed">1x</button>
     <div class="counters">
-      <span>t = <b id="time">0 ms</b></span>
-      <span>step <b id="position">1 / 1</b></span>
+      <span><b id="time">0 ms</b></span>
+      <span><b id="position">1 / 1</b></span>
     </div>
   </div>
 
-  <div class="step-event">
-    <span id="currentEvent">initial state</span>
-    <span class="step-event-badge" id="stepBadge">tick 0</span>
-  </div>
-
-  <div class="board">
-    <section class="panel">
-      <div class="panel-head">
-        <h2 class="panel-title">Cluster &amp; Replicated Log</h2>
-        <div class="legend" aria-label="Log entry state legend">
-          <span class="legend-item"><span class="swatch stored"></span>stored</span>
-          <span class="legend-item"><span class="swatch committed"></span>committed</span>
-          <span class="legend-item"><span class="swatch applied"></span>applied</span>
-        </div>
+  <section class="ledger-panel" aria-label="Replicated node logs">
+    <div class="ledger-head">
+      <h2 class="section-label">Replicated log</h2>
+      <div class="legend" aria-label="Log entry states">
+        <span class="legend-item"><span class="swatch stored"></span>stored</span>
+        <span class="legend-item"><span class="swatch committed"></span>committed</span>
+        <span class="legend-item"><span class="swatch applied"></span>applied</span>
       </div>
+    </div>
+    <div id="ruler"></div>
+    <div id="nodes"></div>
+  </section>
 
-      <div class="topo-strip" aria-label="Cluster topology summary">
-        <svg class="topo-svg" id="topoSvg" viewBox="0 0 340 52" role="img" aria-label="Five-node Raft cluster topology"></svg>
-        <div class="topo-stats" id="topoStats"></div>
+  <section class="walkthrough-stack" aria-label="Walkthrough notes and trace log">
+    <details class="drawer" id="notesDrawer">
+      <summary>
+        <span>How this run works</span>
+        <span class="drawer-meta" id="notesMeta">scenario note</span>
+      </summary>
+      <div class="drawer-body">
+        <p id="description"></p>
+        <p class="drawer-note">Times are simulated milliseconds from the deterministic Rust simulator. Stop and restart preserve in-memory state; crash recovery from disk is covered in process-level tests.</p>
       </div>
+    </details>
 
-      <div class="client hidden" id="clientStrip"></div>
-      <div id="ruler"></div>
-      <div id="nodes"></div>
-    </section>
-
-    <aside class="panel events-panel">
-      <div class="panel-head" style="margin-bottom:4px;">
-        <h2 class="panel-title">Event log</h2>
-        <span class="step-event-badge">click to jump</span>
+    <details class="drawer" id="logDrawer">
+      <summary>
+        <span>Trace log</span>
+        <span class="drawer-meta" id="logMeta">0 events</span>
+      </summary>
+      <div class="drawer-body">
+        <div class="events" id="events"></div>
       </div>
-      <div class="events" id="events"></div>
-    </aside>
-  </div>
+    </details>
+  </section>
 
   <footer class="colophon">
-    <p>Four deterministic runs recorded from the Rust simulator (simulated ms). Stop and restart preserve in-memory state; disk crash recovery is verified in process-level tests.</p>
+    <span>Deterministic Rust Raft simulator replay.</span>
     <span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd> step <kbd>Space</kbd> play</span>
   </footer>
 </main>
 <script>
 const traces = [{"name":"Election","description":"With no leader, nothing can be decided, so the first job is to choose one. Every node runs a timer of random length; when a timer fires, that node asks the others to vote for it, and each node votes at most once per round. Votes from more than half the cluster make it leader for the next term, and its first act is to send heartbeats that keep everyone else's timers from firing. The blank entry it writes marks the start of its term.","samples":[{"time_ms":0,"note":"five machines, no leader, each one waiting for a different random time","nodes":[{"id":0,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":325,"note":"the leader's blank entry is committed and applied on every node","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null}]},{"name":"Write","description":"A client asks the leader to set foo to bar. The leader writes the request into its own log first, then sends it out to the others. Once more than half the logs hold it, the entry is committed: the decision is final, and no later leader can undo it. Each node then applies the entry to its own data, in log order, and the client is answered once the leader has done so. Followers often hear about the commit one heartbeat later, so an entry can sit stored on their rows for a moment before it turns green.","samples":[{"time_ms":0,"note":"node-4 leads; its first blank entry is committed and applied everywhere","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"client asks node-4 to set foo=bar","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":"more than half the nodes hold set foo=bar, so it is committed; node-4 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":"all five nodes have applied set foo=bar to their own data","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}}]},{"name":"Failover","description":"The leader dies after committing a write. The other four stop hearing heartbeats, hold a new election, and commit a second write under a new leader in a higher term. When the old leader is switched back on, it is behind, and the new leader sends it the entries it missed. The committed write survives the death of the node that first accepted it, because more than half of the cluster already stored it.","samples":[{"time_ms":0,"note":"node-4 leads; its first blank entry is committed","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"client asks node-4 to set foo=bar","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":"more than half the nodes hold set foo=bar, so it is committed; node-4 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":"all five nodes have applied set foo=bar to their own data","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":"node-4 is killed; it stops sending and answering until it is switched back on","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":"node-1 takes over in a new term, and the committed write survives","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":"client asks node-1 to set baz=qux","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":"more than half the nodes hold set baz=qux, so it is committed; node-1 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1499,"note":"node-4 is switched back on and has to fetch what it missed","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1500,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1548,"note":"every node agrees on both writes","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}}]},{"name":"Partition","description":"The leader is cut off from the other four. It keeps taking writes because nothing tells it that it is alone, but an entry can commit only with a majority, so this one never will. The four connected nodes notice the silence, elect a new leader, and commit their own write. When the split heals, the new leader's log wins and the stranded entry is replaced, because more than half of the cluster never had it.","samples":[{"time_ms":0,"note":"node-4 leads in term 1; its first blank entry is committed","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"node-4 is cut off: it can no longer reach the other four","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"client asks node-4 to set lost to v","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":"node-4 writes it into its own log as entry 2, but there is nobody to copy it to","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":300,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":300,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":"with node-4 still cut off, the other four move on under node-3","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":"set lost=v never reaches a majority, so it never commits","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"refused","elapsed_ms":426,"detail":"no majority, never committed"}},{"time_ms":426,"note":"client asks node-3 to set kept=k","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":"more than half the nodes hold set kept=k, so it is committed; node-3 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1427,"note":"the split heals; node-4 now has to catch up","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1476,"note":"all five nodes agree on set kept=k, and set lost=v is gone","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}}]}];
-let scenario = 0, index = 0, playing = false, timer = null;
+const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
 const esc = text => String(text).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const SHORT_DECKS = {
+  Election: 'Five nodes start without a leader. The first timeout requests votes and wins term 1.',
+  Write: 'A client sets foo=bar. It commits once a majority stores it, then applies everywhere.',
+  Failover: 'The leader crashes after committing. Four survivors elect a successor and catch it up.',
+  Partition: 'Node 4 is cut off from the majority. Its stranded write never commits and is rolled back.',
+};
+
+// Pentagon geometry with node-4 on the far right apex so the Partition wall cleanly isolates it.
+const POS = [
+  { id: 0, x: 326, y: 108 },
+  { id: 1, x: 544, y: 66 },
+  { id: 2, x: 544, y: 302 },
+  { id: 3, x: 326, y: 260 },
+  { id: 4, x: 734, y: 184 },
+];
+const CLIENT_POS = { x: 106, y: 184 };
+const PARTITION_X = 640;
+
+const SPEEDS = [
+  { label: '0.6x', ms: 900 },
+  { label: '1x', ms: 560 },
+  { label: '2x', ms: 280 },
+];
+
+let scenario = 0;
+let index = 0;
+let playing = false;
+let timer = null;
+let speedIdx = 1;
+let autoPlayPending = null;
 
 const clientText = client => {
-  if (client.status === 'waiting') return 'waiting for a majority';
-  if (client.status === 'committed') return client.elapsed_ms === 0 ? 'committed under 1 ms' : `committed in ${client.elapsed_ms} ms`;
-  return client.detail || 'no answer';
+  if (client.status === 'waiting') return 'waiting for majority';
+  if (client.status === 'committed') return client.elapsed_ms === 0 ? 'committed <1 ms' : `committed in ${client.elapsed_ms} ms`;
+  return client.detail || 'refused';
 };
-const logName = entry => entry === 'noop' ? 'a blank entry' : entry;
+const logName = entry => entry === 'noop' ? 'noop' : entry;
+
+function isPartitioned(traceName, stepIdx) {
+  return traceName === 'Partition' && stepIdx >= 1 && stepIdx <= 21;
+}
 
 function eventFor(sample, previous) {
   if (sample.note) return sample.note;
@@ -748,198 +874,648 @@ function eventFor(sample, previous) {
   sample.nodes.forEach((node, i) => {
     const old = previous.nodes[i];
     if (!old) return;
-    if (node.stopped && !old.stopped) { changes.push(`node-${node.id} stops taking part`); return; }
-    if (!node.stopped && old.stopped) { changes.push(`node-${node.id} comes back`); return; }
+    if (node.stopped && !old.stopped) { changes.push(`node-${node.id} crashes`); return; }
+    if (!node.stopped && old.stopped) { changes.push(`node-${node.id} restarts`); return; }
     if (node.role !== old.role) {
-      if (node.role === 'Candidate') changes.push(`node-${node.id} asks the others to vote for it (term ${node.term})`);
-      else if (node.role === 'Leader') changes.push(`node-${node.id} wins the vote and leads term ${node.term}`);
+      if (node.role === 'Candidate') changes.push(`node-${node.id} starts term ${node.term} election`);
+      else if (node.role === 'Leader') changes.push(`node-${node.id} wins term ${node.term} majority`);
       else changes.push(`node-${node.id} steps down`);
     } else if (node.term !== old.term) {
-      changes.push(`node-${node.id} moves up to term ${node.term}`);
+      changes.push(`node-${node.id} adopts term ${node.term}`);
     }
     node.log.forEach((entry, at) => {
-      if (old.log[at] !== undefined && old.log[at] !== entry) changes.push(`node-${node.id} replaces entry ${at + 1} with ${logName(entry)}`);
+      if (old.log[at] !== undefined && old.log[at] !== entry) changes.push(`node-${node.id} overwrites #${at + 1} with ${logName(entry)}`);
     });
-    if (node.log.length > old.log.length) changes.push(`node-${node.id} adds ${node.log.slice(old.log.length).map(logName).join(', ')}`);
-    if (node.voted_for !== old.voted_for && node.voted_for !== null && node.role !== 'Leader' && node.role !== 'Candidate') changes.push(`node-${node.id} votes for node-${node.voted_for}`);
-    if (node.commit !== old.commit) changes.push(`node-${node.id} commits through entry ${node.commit}`);
-    else if (node.applied !== old.applied) changes.push(`node-${node.id} applies through entry ${node.applied}`);
+    if (node.log.length > old.log.length) changes.push(`node-${node.id} appends ${node.log.slice(old.log.length).map(logName).join(', ')}`);
+    if (node.voted_for !== old.voted_for && node.voted_for !== null && node.role === 'Follower') changes.push(`node-${node.id} votes for node-${node.voted_for}`);
+    if (node.commit !== old.commit) changes.push(`node-${node.id} commits through #${node.commit}`);
+    else if (node.applied !== old.applied) changes.push(`node-${node.id} applies through #${node.applied}`);
   });
   if (sample.client && (!previous.client || sample.client.label !== previous.client.label || sample.client.status !== previous.client.status)) {
     changes.push(`client ${sample.client.label}: ${clientText(sample.client)}`);
   }
-  return changes.join(' · ') || 'heartbeats keep everyone in sync';
+  return changes.join(' · ') || 'leader heartbeats keep the cluster in sync';
 }
 
 function traceWidth(trace) {
   return Math.max(0, ...trace.samples.map(sample => sample.nodes.reduce((max, node) => Math.max(max, node.log.length), 0)));
 }
 
-function nodeHtml(node) {
-  const cells = node.log.length
-    ? node.log.map((entry, at) => {
-        const position = at + 1;
-        const state = position <= node.applied ? 'applied' : position <= node.commit ? 'committed' : 'stored';
-        return `<span class="cell ${state}" title="index ${position}: ${esc(entry === 'noop' ? 'blank entry (noop)' : entry)}">${esc(entry)}</span>`;
-      }).join('')
-    : '<span class="empty">no entries</span>';
-  const role = node.stopped
-    ? '<span class="role stopped">STOPPED</span>'
-    : `<span class="role ${node.role.toLowerCase()}">${node.role.toUpperCase()}</span>`;
-  const hold = node.role === 'Leader' || node.voted_for === null
-    ? `term ${node.term}`
-    : `term ${node.term} · vote n${node.voted_for}`;
-  const label = `node-${node.id}, ${node.stopped ? 'stopped' : node.role.toLowerCase()}, term ${node.term}, ${node.log.length} log entries, commit ${node.commit}, applied ${node.applied}`;
-  const isLeader = !node.stopped && node.role === 'Leader';
-  return `<article class="node${node.stopped ? ' is-stopped' : ''}${isLeader ? ' is-leader' : ''}" aria-label="${esc(label)}">
-    <div class="ident"><span class="nid">node-${node.id}</span>${role}</div>
-    <div class="meta">${hold}</div>
-    <div class="cells">${cells}</div>
-    <div class="counts"><span>commit <b>${node.commit}</b></span><span>applied <b>${node.applied}</b></span></div>
-  </article>`;
+function svgEl(tag, attrs = {}) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
 }
 
-function renderTopology(sample) {
+function quadPath(a, b, bend = 0.14) {
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const cx = mx - dy * bend;
+  const cy = my + dx * bend;
+  return `M ${a.x} ${a.y} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x} ${b.y}`;
+}
+
+// Persistent SVG skeleton built once so transitions and motion FX animate cleanly without DOM wipes.
+const svgRefs = {
+  activeEdges: new Map(),
+  nodes: [],
+  clientG: null,
+  clientEdge: null,
+  clientCmd: null,
+  clientSt: null,
+  partitionWall: null,
+  fxLayer: null,
+};
+
+function initClusterSvg() {
+  const svg = $('clusterSvg');
+  svg.replaceChildren();
+
+  const defs = svgEl('defs');
+  const glow = svgEl('filter', { id: 'pktGlow', x: '-60%', y: '-60%', width: '220%', height: '220%' });
+  glow.append(svgEl('feGaussianBlur', { stdDeviation: '2.5', result: 'blur' }));
+  const merge = svgEl('feMerge');
+  merge.append(svgEl('feMergeNode', { in: 'blur' }), svgEl('feMergeNode', { in: 'SourceGraphic' }));
+  glow.append(merge);
+  defs.append(glow);
+  svg.append(defs);
+
+  // Subtle ambient orbital guide ring behind the pentagon
+  svg.append(svgEl('ellipse', {
+    cx: 500, cy: 184, rx: 222, ry: 138,
+    fill: 'none', stroke: 'rgba(255,255,255,0.032)', 'stroke-dasharray': '3 7',
+  }));
+
+  // Layer 1: Quiet background mesh
+  const meshG = svgEl('g');
+  for (let i = 0; i < 5; i++) {
+    for (let j = i + 1; j < 5; j++) {
+      meshG.append(svgEl('path', { d: quadPath(POS[i], POS[j], 0.06), class: 'mesh-edge' }));
+    }
+  }
+  svg.append(meshG);
+
+  // Layer 2: Active consensus edges (persistent per pair)
+  const activeG = svgEl('g');
+  for (let i = 0; i < 5; i++) {
+    for (let j = i + 1; j < 5; j++) {
+      const p = svgEl('path', {
+        d: quadPath(POS[i], POS[j], 0.06),
+        class: 'active-edge',
+        stroke: '#86c5a2',
+        'stroke-opacity': '0',
+        'stroke-width': '1.4',
+      });
+      activeG.append(p);
+      svgRefs.activeEdges.set(`${i}-${j}`, p);
+    }
+  }
+  svgRefs.clientEdge = svgEl('path', {
+    d: quadPath(CLIENT_POS, POS[4], -0.14),
+    class: 'active-edge',
+    stroke: '#85b0df',
+    'stroke-opacity': '0',
+    'stroke-width': '1.5',
+    'stroke-dasharray': '4 4',
+  });
+  activeG.append(svgRefs.clientEdge);
+  svg.append(activeG);
+
+  // Layer 3: Partition fault wall (separating node-4 on right from majority {0,1,2,3})
+  const wallG = svgEl('g', { class: 'partition-wall' });
+  wallG.append(svgEl('rect', {
+    x: PARTITION_X, y: 18, width: 258, height: 332, rx: 10,
+    fill: 'rgba(227, 131, 123, 0.045)',
+    stroke: 'rgba(227, 131, 123, 0.14)',
+    'stroke-width': '1',
+  }));
+  wallG.append(svgEl('path', {
+    d: `M ${PARTITION_X} 20 Q ${PARTITION_X - 18} 184 ${PARTITION_X} 348`,
+    class: 'partition-line',
+  }));
+  const pLabel = svgEl('text', {
+    x: PARTITION_X + 12, y: 36,
+    fill: '#e3837b',
+    'font-family': 'IBM Plex Mono, monospace',
+    'font-size': '10',
+    'font-weight': '600',
+    'letter-spacing': '0.1em',
+  });
+  pLabel.textContent = 'PARTITION · ISOLATED';
+  wallG.append(pLabel);
+  svg.append(wallG);
+  svgRefs.partitionWall = wallG;
+
+  // Layer 4: Ephemeral kinetic FX layer (packets & commit waves)
+  const fxG = svgEl('g');
+  svg.append(fxG);
+  svgRefs.fxLayer = fxG;
+
+  // Layer 5: Persistent 5 nodes
+  const nodesG = svgEl('g');
+  const quorumCirc = 2 * Math.PI * 36;
+  POS.forEach((pt, id) => {
+    const g = svgEl('g', { class: 'node-g', transform: `translate(${pt.x}, ${pt.y})` });
+    const pulse = svgEl('circle', { r: 30, class: 'node-pulse' });
+    const timerRing = svgEl('circle', { r: 36, class: 'node-timer' });
+    const quorumArc = svgEl('circle', {
+      r: 36,
+      class: 'quorum-arc',
+      'stroke-dasharray': quorumCirc.toFixed(1),
+      'stroke-dashoffset': quorumCirc.toFixed(1),
+      transform: 'rotate(-90)',
+      opacity: '0',
+    });
+    const shell = svgEl('circle', {
+      r: 29,
+      class: 'node-shell',
+      fill: '#141824',
+      stroke: '#4f586a',
+      'stroke-width': '1.6',
+    });
+    const idText = svgEl('text', {
+      y: '-3',
+      'text-anchor': 'middle',
+      fill: '#f3f5f9',
+      'font-family': 'IBM Plex Mono, monospace',
+      'font-size': '12.5',
+      'font-weight': '600',
+    });
+    idText.textContent = `n${id}`;
+
+    const roleText = svgEl('text', {
+      y: '12',
+      'text-anchor': 'middle',
+      fill: '#768195',
+      'font-family': 'IBM Plex Mono, monospace',
+      'font-size': '8.5',
+      'font-weight': '600',
+      'letter-spacing': '0.07em',
+    });
+    roleText.textContent = 'FOLLOWER';
+
+    const termBadge = svgEl('text', {
+      x: '35',
+      y: '-29',
+      'text-anchor': 'middle',
+      fill: '#98a2b3',
+      'font-family': 'IBM Plex Mono, monospace',
+      'font-size': '9.5',
+      'font-weight': '500',
+    });
+    termBadge.textContent = 't0';
+
+    const miniLog = svgEl('g', { transform: 'translate(0, 40)' });
+    g.append(pulse, timerRing, quorumArc, shell, idText, roleText, termBadge, miniLog);
+    nodesG.append(g);
+    svgRefs.nodes.push({ g, shell, roleText, termBadge, quorumArc, quorumCirc, miniLog });
+  });
+  svg.append(nodesG);
+
+  // Layer 6: Client dock glyph
+  const cg = svgEl('g', { class: 'client-g is-hidden', transform: `translate(${CLIENT_POS.x}, ${CLIENT_POS.y})` });
+  cg.append(svgEl('rect', {
+    x: -64, y: -27, width: 128, height: 54, rx: 8,
+    fill: '#121722', stroke: 'rgba(133, 176, 223, 0.35)', 'stroke-width': '1.4',
+  }));
+  const clLbl = svgEl('text', {
+    y: '-9', 'text-anchor': 'middle', fill: '#85b0df',
+    'font-family': 'IBM Plex Mono, monospace', 'font-size': '9', 'font-weight': '600', 'letter-spacing': '0.08em',
+  });
+  clLbl.textContent = 'CLIENT';
+  const clCmd = svgEl('text', {
+    y: '6', 'text-anchor': 'middle', fill: '#f3f5f9',
+    'font-family': 'IBM Plex Mono, monospace', 'font-size': '10.5', 'font-weight': '500',
+  });
+  const clSt = svgEl('text', {
+    y: '19', 'text-anchor': 'middle', fill: '#98a2b3',
+    'font-family': 'IBM Plex Mono, monospace', 'font-size': '8.5',
+  });
+  cg.append(clLbl, clCmd, clSt);
+  svg.append(cg);
+  svgRefs.clientG = cg;
+  svgRefs.clientCmd = clCmd;
+  svgRefs.clientSt = clSt;
+}
+
+// Smooth 60fps packet animation along an SVG quadratic Bezier path.
+function spawnPacket(fromPt, toPt, color, { duration = 430, delay = 0, bend = 0.14, bounce = false } = {}) {
+  if (reducedMotion()) return;
+  const pathStr = quadPath(fromPt, toPt, bend);
+  const ghostPath = svgEl('path', {
+    d: pathStr,
+    fill: 'none',
+    stroke: color,
+    'stroke-width': '1.5',
+    'stroke-opacity': '0.32',
+  });
+  const dot = svgEl('circle', {
+    r: '4.2',
+    fill: color,
+    filter: 'url(#pktGlow)',
+    opacity: '0',
+  });
+  svgRefs.fxLayer.append(ghostPath, dot);
+  const totalLen = ghostPath.getTotalLength();
+  const startAt = performance.now() + delay;
+
+  function frame(now) {
+    if (!dot.isConnected) return;
+    if (now < startAt) { requestAnimationFrame(frame); return; }
+    const raw = (now - startAt) / duration;
+    if (raw >= 1) {
+      ghostPath.remove();
+      dot.remove();
+      if (bounce) spawnImpact(toPt, color);
+      return;
+    }
+    const ease = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
+    const u = bounce ? (ease < 0.55 ? ease / 0.55 : 1 - (ease - 0.55) / 0.45 * 0.55) : ease;
+    const p = ghostPath.getPointAtLength(Math.max(0, Math.min(1, u)) * totalLen);
+    dot.setAttribute('cx', p.x.toFixed(1));
+    dot.setAttribute('cy', p.y.toFixed(1));
+    dot.setAttribute('opacity', raw > 0.85 ? String(((1 - raw) / 0.15).toFixed(2)) : '1');
+    ghostPath.setAttribute('stroke-opacity', String((0.35 * (1 - raw)).toFixed(2)));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function spawnImpact(pt, color) {
+  if (reducedMotion()) return;
+  const g = svgEl('g', { transform: `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})` });
+  g.append(
+    svgEl('line', { x1: -6, y1: -6, x2: 6, y2: 6, stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round' }),
+    svgEl('line', { x1: 6, y1: -6, x2: -6, y2: 6, stroke: color, 'stroke-width': 2, 'stroke-linecap': 'round' }),
+  );
+  svgRefs.fxLayer.append(g);
+  g.animate([{ opacity: 1, transform: `translate(${pt.x}px, ${pt.y}px) scale(0.8)` }, { opacity: 0, transform: `translate(${pt.x}px, ${pt.y}px) scale(1.45)` }], { duration: 420, easing: 'ease-out' })
+    .onfinish = () => g.remove();
+}
+
+function spawnRing(pt, color, { fromR = 30, toR = 64, duration = 520, delay = 0 } = {}) {
+  if (reducedMotion()) return;
+  const ring = svgEl('circle', {
+    cx: pt.x, cy: pt.y, r: fromR,
+    fill: 'none', stroke: color, 'stroke-width': '2', opacity: '0',
+  });
+  svgRefs.fxLayer.append(ring);
+  const startAt = performance.now() + delay;
+  function frame(now) {
+    if (!ring.isConnected) return;
+    if (now < startAt) { requestAnimationFrame(frame); return; }
+    const t = (now - startAt) / duration;
+    if (t >= 1) { ring.remove(); return; }
+    const ease = 1 - Math.pow(1 - t, 3);
+    ring.setAttribute('r', (fromR + (toR - fromR) * ease).toFixed(1));
+    ring.setAttribute('opacity', (0.72 * (1 - ease)).toFixed(2));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function triggerStepMotion(trace, sample, previous) {
+  if (!previous || reducedMotion()) return;
+  const partitioned = isPartitioned(trace.name, index);
+  const activeLeaders = sample.nodes.filter(n => !n.stopped && n.role === 'Leader');
+  const maxLeader = activeLeaders.sort((a, b) => b.term - a.term)[0];
+
+  // 1. Client write sent
+  if (sample.client && (!previous.client || sample.client.label !== previous.client.label)) {
+    const target = sample.client.label === 'set lost=v' ? POS[4]
+      : sample.client.label === 'set kept=k' ? POS[3]
+      : maxLeader ? POS[maxLeader.id] : POS[4];
+    spawnPacket(CLIENT_POS, target, '#85b0df', { duration: 460, bend: -0.14 });
+  }
+
+  // 2. Partitioned node-4 tries to replicate set lost=v -> rebounds off partition wall!
+  if (partitioned) {
+    const n4 = sample.nodes[4], old4 = previous.nodes[4];
+    if (n4.log.length > old4.log.length || (sample.client?.status === 'refused' && previous.client?.status !== 'refused')) {
+      spawnPacket(POS[4], { x: PARTITION_X + 6, y: 152 }, '#e3837b', { duration: 440, bend: -0.08, bounce: true });
+      spawnPacket(POS[4], { x: PARTITION_X + 6, y: 218 }, '#e3837b', { duration: 440, delay: 70, bend: 0.08, bounce: true });
+    }
+  }
+
+  sample.nodes.forEach((node, i) => {
+    const old = previous.nodes[i];
+    if (!old) return;
+    const pt = POS[node.id];
+
+    // Candidate opens election -> RequestVote fan-out
+    if (node.role === 'Candidate' && old.role !== 'Candidate') {
+      spawnRing(pt, '#dfb96d', { toR: 60 });
+      sample.nodes.forEach(peer => {
+        if (peer.id === node.id || peer.stopped) return;
+        if (partitioned && (peer.id === 4 || node.id === 4)) return;
+        spawnPacket(pt, POS[peer.id], '#dfb96d', { duration: 400, delay: peer.id * 35 });
+      });
+    }
+
+    // Peer grants vote -> golden Vote reply back to candidate
+    if (node.voted_for !== old.voted_for && node.voted_for !== null && node.role === 'Follower') {
+      spawnPacket(pt, POS[node.voted_for], '#dfb96d', { duration: 380, bend: -0.16 });
+    }
+
+    // Candidate becomes Leader -> sage crown bloom
+    if (node.role === 'Leader' && old.role !== 'Leader') {
+      spawnRing(pt, '#86c5a2', { fromR: 28, toR: 76, duration: 600 });
+    }
+
+    // Node crashed or recovered
+    if (node.stopped && !old.stopped) spawnRing(pt, '#e3837b', { fromR: 32, toR: 54, duration: 420 });
+    if (!node.stopped && old.stopped) spawnRing(pt, '#86c5a2', { fromR: 24, toR: 54, duration: 460 });
+
+    // Follower appended entry -> AppendEntries packet from matching-term leader
+    if (node.log.length > old.log.length && node.role !== 'Leader') {
+      const sender = sample.nodes.find(n => !n.stopped && n.role === 'Leader' && n.term === node.term) || maxLeader;
+      if (sender && sender.id !== node.id) {
+        spawnPacket(POS[sender.id], pt, '#86c5a2', { duration: 410 });
+      }
+    }
+
+    // Log entry overwritten (rollback on partition heal)
+    const replaced = node.log.some((entry, at) => old.log[at] !== undefined && old.log[at] !== entry);
+    if (replaced) {
+      if (maxLeader && maxLeader.id !== node.id) {
+        spawnPacket(POS[maxLeader.id], pt, '#e3837b', { duration: 420 });
+      }
+      spawnRing(pt, '#e3837b', { fromR: 28, toR: 62, delay: 160 });
+    }
+
+    // Commit advanced -> sage commit ripple
+    if (node.commit > old.commit) {
+      spawnRing(pt, '#86c5a2', { fromR: 30, toR: 56, duration: 480 });
+    }
+  });
+}
+
+function updateClusterSvg(trace, sample) {
   const nodes = sample.nodes;
   const active = nodes.filter(n => !n.stopped);
   const leaders = active.filter(n => n.role === 'Leader');
   const candidates = active.filter(n => n.role === 'Candidate');
+  const partitioned = isPartitioned(trace.name, index);
   const maxTerm = Math.max(0, ...nodes.map(n => n.term));
-  const quorumNeed = Math.floor(nodes.length / 2) + 1;
+  const topLeader = [...leaders].sort((a, b) => b.term - a.term)[0];
 
-  const xs = nodes.map((_, i) => 28 + i * 71);
-  const cy = 28;
-  const links = [];
-  if (leaders.length) {
-    leaders.forEach(ldr => {
-      const lx = xs[ldr.id];
-      active.forEach(peer => {
-        if (peer.id === ldr.id) return;
-        const px = xs[peer.id];
-        const sameTerm = peer.term === ldr.term;
-        const arcY = sameTerm ? 7 : 46;
-        links.push(`<path d="M ${lx} ${cy} Q ${(lx + px) / 2} ${arcY} ${px} ${cy}" fill="none" stroke="${sameTerm ? '#86c5a2' : '#555f71'}" stroke-opacity="${sameTerm ? '0.45' : '0.25'}" stroke-width="1.25"${sameTerm ? '' : ' stroke-dasharray="3 3"'}/>`);
+  svgRefs.partitionWall.classList.toggle('is-active', partitioned);
+
+  // Update consensus links
+  svgRefs.activeEdges.forEach((edgeEl, key) => {
+    const [aId, bId] = key.split('-').map(Number);
+    const a = nodes[aId], b = nodes[bId];
+    const blocked = a.stopped || b.stopped || (partitioned && (aId === 4 || bId === 4));
+    let stroke = '#86c5a2';
+    let opacity = 0;
+    let dash = '';
+    if (!blocked) {
+      if ((a.role === 'Leader' && b.term === a.term) || (b.role === 'Leader' && a.term === b.term)) {
+        stroke = '#86c5a2';
+        opacity = 0.42;
+      } else if (a.role === 'Candidate' && b.voted_for === a.id && b.term === a.term) {
+        stroke = '#dfb96d';
+        opacity = 0.5;
+        dash = '4 4';
+      } else if (b.role === 'Candidate' && a.voted_for === b.id && a.term === b.term) {
+        stroke = '#dfb96d';
+        opacity = 0.5;
+        dash = '4 4';
+      }
+    }
+    edgeEl.setAttribute('stroke', stroke);
+    edgeEl.setAttribute('stroke-opacity', String(opacity));
+    if (dash) edgeEl.setAttribute('stroke-dasharray', dash);
+    else edgeEl.removeAttribute('stroke-dasharray');
+  });
+
+  // Update each persistent node glyph
+  nodes.forEach((n, i) => {
+    const ref = svgRefs.nodes[i];
+    const isLdr = !n.stopped && n.role === 'Leader';
+    const isCand = !n.stopped && n.role === 'Candidate';
+    const waitingInit = !n.stopped && leaders.length === 0 && candidates.length === 0;
+
+    ref.g.classList.toggle('is-stopped', n.stopped);
+    ref.g.classList.toggle('is-leader', isLdr);
+    ref.g.classList.toggle('is-waiting-timer', waitingInit);
+
+    let fill = '#141824', stroke = '#4f586a', roleColor = '#768195', dash = '';
+    if (n.stopped) { fill = '#1f1317'; stroke = '#e3837b'; roleColor = '#e3837b'; dash = '4 3'; }
+    else if (isLdr) { fill = '#13221d'; stroke = '#86c5a2'; roleColor = '#86c5a2'; }
+    else if (isCand) { fill = '#221d14'; stroke = '#dfb96d'; roleColor = '#dfb96d'; }
+
+    ref.shell.setAttribute('fill', fill);
+    ref.shell.setAttribute('stroke', stroke);
+    ref.shell.setAttribute('stroke-width', isLdr || isCand ? '2' : '1.5');
+    if (dash) ref.shell.setAttribute('stroke-dasharray', dash);
+    else ref.shell.removeAttribute('stroke-dasharray');
+
+    ref.roleText.textContent = n.stopped ? 'STOPPED' : n.role.toUpperCase();
+    ref.roleText.setAttribute('fill', roleColor);
+    ref.termBadge.textContent = `t${n.term}`;
+    ref.termBadge.setAttribute('fill', isLdr ? '#86c5a2' : isCand ? '#dfb96d' : '#768195');
+
+    // Candidate vote progress arc
+    if (isCand) {
+      const votes = nodes.filter(peer => !peer.stopped && peer.term === n.term && peer.voted_for === n.id).length;
+      const frac = Math.min(1, votes / 5);
+      ref.quorumArc.setAttribute('opacity', '0.9');
+      ref.quorumArc.setAttribute('stroke-dashoffset', String((ref.quorumCirc * (1 - frac)).toFixed(1)));
+    } else {
+      ref.quorumArc.setAttribute('opacity', '0');
+      ref.quorumArc.setAttribute('stroke-dashoffset', String(ref.quorumCirc.toFixed(1)));
+    }
+
+    // Miniature inline log blocks directly under each pentagon node
+    ref.miniLog.replaceChildren();
+    const count = n.log.length;
+    if (count > 0) {
+      const w = 13, gap = 3;
+      const totalW = count * w + (count - 1) * gap;
+      const startX = -totalW / 2;
+      n.log.forEach((entry, at) => {
+        const pos = at + 1;
+        const applied = pos <= n.applied;
+        const committed = pos <= n.commit;
+        const stranded = entry === 'set lost=v';
+        ref.miniLog.append(svgEl('rect', {
+          x: (startX + at * (w + gap)).toFixed(1),
+          y: 0,
+          width: w,
+          height: 6,
+          rx: 1.5,
+          fill: applied ? '#86c5a2' : stranded ? 'rgba(227,131,123,0.35)' : 'transparent',
+          stroke: stranded ? '#e3837b' : committed ? '#86c5a2' : '#5e677a',
+          'stroke-width': '1.2',
+          'stroke-dasharray': committed ? '' : '2 1.5',
+        }));
       });
-    });
-  } else if (candidates.length) {
-    candidates.forEach(cand => {
-      const cx = xs[cand.id];
-      active.forEach(peer => {
-        if (peer.id === cand.id) return;
-        const px = xs[peer.id];
-        const voted = peer.voted_for === cand.id && peer.term === cand.term;
-        links.push(`<path d="M ${cx} ${cy} Q ${(cx + px) / 2} 8 ${px} ${cy}" fill="none" stroke="${voted ? '#d9b46a' : '#555f71'}" stroke-opacity="${voted ? '0.55' : '0.22'}" stroke-width="1.2" stroke-dasharray="3 2"/>`);
-      });
-    });
+    }
+  });
+
+  // Update Client dock & link
+  if (sample.client) {
+    svgRefs.clientG.classList.remove('is-hidden');
+    svgRefs.clientCmd.textContent = sample.client.label;
+    svgRefs.clientSt.textContent = clientText(sample.client);
+    const stColor = sample.client.status === 'committed' ? '#86c5a2' : sample.client.status === 'refused' ? '#e3837b' : '#dfb96d';
+    svgRefs.clientSt.setAttribute('fill', stColor);
+    const targetNode = sample.client.label === 'set lost=v' ? POS[4]
+      : sample.client.label === 'set kept=k' ? POS[3]
+      : topLeader ? POS[topLeader.id] : POS[4];
+    svgRefs.clientEdge.setAttribute('d', quadPath(CLIENT_POS, targetNode, -0.14));
+    svgRefs.clientEdge.setAttribute('stroke', stColor);
+    svgRefs.clientEdge.setAttribute('stroke-opacity', '0.45');
+  } else {
+    svgRefs.clientG.classList.add('is-hidden');
+    svgRefs.clientEdge.setAttribute('stroke-opacity', '0');
   }
 
-  const circles = nodes.map((n, i) => {
-    const x = xs[i];
-    let fill = '#171b24', stroke = '#555f71', text = '#98a2b3';
-    if (n.stopped) { fill = 'rgba(227,132,125,0.12)'; stroke = '#e3847d'; text = '#e3847d'; }
-    else if (n.role === 'Leader') { fill = 'rgba(134,197,162,0.18)'; stroke = '#86c5a2'; text = '#86c5a2'; }
-    else if (n.role === 'Candidate') { fill = 'rgba(217,180,106,0.16)'; stroke = '#d9b46a'; text = '#d9b46a'; }
-    const ring = !n.stopped && n.role === 'Leader'
-      ? `<circle cx="${x}" cy="${cy}" r="16" fill="none" stroke="#86c5a2" stroke-opacity="0.28" stroke-width="1"/>`
-      : '';
-    const dash = n.stopped ? ' stroke-dasharray="3 2"' : '';
-    return `${ring}<circle cx="${x}" cy="${cy}" r="12" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text x="${x}" y="${cy + 3.5}" text-anchor="middle" fill="${text}" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600">n${n.id}</text>`;
-  }).join('');
-
-  $('topoSvg').innerHTML = links.join('') + circles;
-
-  const leaderLabel = leaders.length ? leaders.map(l => `node-${l.id}`).join(', ') : 'none';
-  const quorumClass = active.length >= quorumNeed ? 'topo-quorum-ok' : 'topo-quorum-warn';
-  $('topoStats').innerHTML = `
-    <span>term <b>${maxTerm}</b></span>
-    <span>leader <b>${esc(leaderLabel)}</b></span>
-    <span>online <b class="${quorumClass}">${active.length}/${nodes.length}</b></span>
+  // Stage HUD
+  const leaderText = leaders.length
+    ? leaders.map(l => `n${l.id}${leaders.length > 1 ? `(t${l.term})` : ''}`).join(', ')
+    : 'none';
+  const onlineCount = partitioned ? active.length - 1 : active.length;
+  const quorumOk = onlineCount >= 3;
+  $('hudMetrics').innerHTML = `
+    <span>term<b>${maxTerm}</b></span>
+    <span>leader<b>${esc(leaderText)}</b></span>
+    <span>majority<b class="${quorumOk ? 'ok' : 'warn'}">${onlineCount}/5</b></span>
   `;
+
+  const hc = $('hudClient');
+  if (sample.client) {
+    hc.className = `hud-client ${sample.client.status}`;
+    hc.innerHTML = `<span class="dot"></span><span>${esc(sample.client.label)}</span><span>· ${esc(clientText(sample.client))}</span>`;
+  } else {
+    hc.className = 'hud-client is-hidden';
+    hc.innerHTML = '';
+  }
+}
+
+function nodeRowHtml(node, oldNode) {
+  const cells = node.log.length
+    ? node.log.map((entry, at) => {
+        const position = at + 1;
+        const state = position <= node.applied ? 'applied' : position <= node.commit ? 'committed' : 'stored';
+        const isNew = oldNode && (at >= oldNode.log.length || oldNode.commit < position && position <= node.commit);
+        const isReplaced = oldNode && oldNode.log[at] !== undefined && oldNode.log[at] !== entry;
+        const cls = `cell ${state}${isNew ? ' is-fresh' : ''}${isReplaced ? ' is-replaced' : ''}`;
+        return `<span class="${cls}" title="#${position}: ${esc(entry)}">${esc(entry)}</span>`;
+      }).join('')
+    : '<span class="empty">empty</span>';
+  const role = node.stopped
+    ? '<span class="role stopped">STOPPED</span>'
+    : `<span class="role ${node.role.toLowerCase()}">${node.role.toUpperCase()}</span>`;
+  const meta = node.role === 'Leader' || node.voted_for === null
+    ? `term ${node.term}`
+    : `term ${node.term} · vote n${node.voted_for}`;
+  const isLeader = !node.stopped && node.role === 'Leader';
+  return `<article class="node-row${node.stopped ? ' is-stopped' : ''}${isLeader ? ' is-leader' : ''}">
+    <div class="ident"><span class="nid">node-${node.id}</span>${role}</div>
+    <div class="meta">${meta}</div>
+    <div class="cells">${cells}</div>
+    <div class="counts">commit <b>${node.commit}</b> · app <b>${node.applied}</b></div>
+  </article>`;
 }
 
 function renderTabs() {
   $('scenarios').innerHTML = traces.map((trace, i) =>
-    `<button type="button" class="tab${i === scenario ? ' active' : ''}" data-scenario="${i}" aria-pressed="${i === scenario}"><span class="tab-idx">${String(i + 1).padStart(2, '0')}</span>${esc(trace.name)}</button>`
+    `<button type="button" class="tab${i === scenario ? ' active' : ''}" data-scenario="${i}" aria-pressed="${i === scenario}">${esc(trace.name)}</button>`
   ).join('');
 }
 
-function render() {
+function render(animate = false) {
   const trace = traces[scenario];
   const sample = trace.samples[index];
   const previous = trace.samples[index - 1];
 
+  $('scenarioDeck').textContent = SHORT_DECKS[trace.name] || trace.description;
   $('description').textContent = trace.description;
-  $('currentEvent').textContent = eventFor(sample, previous);
-  $('stepBadge').textContent = `t = ${sample.time_ms} ms`;
+  $('notesMeta').textContent = trace.name;
+
+  const evEl = $('currentEvent');
+  evEl.textContent = eventFor(sample, previous);
+  evEl.classList.remove('is-fresh');
+  void evEl.offsetWidth;
+  evEl.classList.add('is-fresh');
+
   $('time').textContent = `${sample.time_ms} ms`;
   $('position').textContent = `${index + 1} / ${trace.samples.length}`;
+  $('logMeta').textContent = `${index + 1} of ${trace.samples.length}`;
 
   const scrubber = $('scrubber');
-  scrubber.max = String(Math.max(0, trace.samples.length - 1));
+  const maxStep = Math.max(1, trace.samples.length - 1);
+  scrubber.max = String(trace.samples.length - 1);
   scrubber.value = String(index);
+  scrubber.style.setProperty('--pct', `${((index / maxStep) * 100).toFixed(1)}%`);
 
   $('back').disabled = index === 0;
   $('step').disabled = index === trace.samples.length - 1;
   $('play').textContent = playing ? 'Pause' : 'Play';
 
-  const strip = $('clientStrip');
-  if (sample.client) {
-    strip.className = `client ${sample.client.status}`;
-    strip.innerHTML = `<span class="k">client</span><span class="cmd">${esc(sample.client.label)}</span><span class="st">${esc(clientText(sample.client))}</span>`;
-  } else {
-    strip.className = 'client hidden';
-    strip.innerHTML = '';
-  }
-
-  renderTopology(sample);
+  updateClusterSvg(trace, sample);
+  if (animate && previous) triggerStepMotion(trace, sample, previous);
 
   const width = traceWidth(trace);
   $('ruler').innerHTML = width
-    ? `<div class="ruler-row"><div class="ident">node</div><div class="meta">term / vote</div><div class="cells">${Array.from({ length: width }, (_, i) => `<span class="cell ruler">#${i + 1}</span>`).join('')}</div><div class="counts">state</div></div>`
+    ? `<div class="ruler-row"><div class="ident">node</div><div class="meta">term</div><div class="cells">${Array.from({ length: width }, (_, i) => `<span class="cell ruler">#${i + 1}</span>`).join('')}</div><div class="counts">progress</div></div>`
     : '';
-  $('nodes').innerHTML = sample.nodes.map(nodeHtml).join('');
+  $('nodes').innerHTML = sample.nodes.map((n, i) => nodeRowHtml(n, animate && previous ? previous.nodes[i] : null)).join('');
   $('events').innerHTML = trace.samples.slice(0, index + 1).map((entry, i) => {
     const text = eventFor(entry, trace.samples[i - 1]);
     return `<button type="button" class="event${entry.note ? ' note' : ''}${i === index ? ' is-current' : ''}" data-step-idx="${i}"><time>${entry.time_ms} ms</time><span>${esc(text)}</span></button>`;
   }).reverse().join('');
 }
 
+function cancelAutoPlay() {
+  if (autoPlayPending) { clearTimeout(autoPlayPending); autoPlayPending = null; }
+}
+
 function stop() {
+  cancelAutoPlay();
   if (timer) { clearInterval(timer); timer = null; }
   playing = false;
   $('play').textContent = 'Play';
 }
 
-function advance() {
+function advance(fromUser = false) {
+  if (fromUser) stop();
   if (index < traces[scenario].samples.length - 1) {
     index += 1;
-    render();
+    render(true);
   } else {
     stop();
   }
 }
 
 function back() {
+  stop();
   if (index > 0) {
     index -= 1;
-    render();
+    render(false);
   }
 }
 
 function play() {
+  cancelAutoPlay();
   if (playing) { stop(); return; }
   if (index === traces[scenario].samples.length - 1) index = 0;
   playing = true;
-  timer = setInterval(advance, Number($('speed').value));
-  render();
+  timer = setInterval(() => advance(false), SPEEDS[speedIdx].ms);
+  render(false);
 }
 
 function select(next) {
   stop();
   scenario = next;
   index = 0;
+  svgRefs.fxLayer.replaceChildren();
   renderTabs();
-  render();
+  render(false);
 }
 
 $('scenarios').onclick = event => {
@@ -952,33 +1528,43 @@ $('events').onclick = event => {
   if (!row) return;
   stop();
   index = Number(row.dataset.stepIdx);
-  render();
+  render(false);
 };
 $('scrubber').oninput = event => {
   stop();
   index = Number(event.target.value);
-  render();
+  render(false);
 };
 $('play').onclick = play;
-$('step').onclick = advance;
+$('step').onclick = () => advance(true);
 $('back').onclick = back;
-$('reset').onclick = () => { stop(); index = 0; render(); };
-$('speed').oninput = event => {
-  $('speedLabel').textContent = `${event.target.value} ms`;
+$('reset').onclick = () => { stop(); index = 0; render(false); };
+$('speedBtn').onclick = () => {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  $('speedBtn').textContent = SPEEDS[speedIdx].label;
   if (playing) {
     clearInterval(timer);
-    timer = setInterval(advance, Number(event.target.value));
+    timer = setInterval(() => advance(false), SPEEDS[speedIdx].ms);
   }
 };
 document.onkeydown = event => {
   if (event.target && event.target.closest && event.target.closest('button, input, select, textarea')) return;
   if (event.key === ' ') { event.preventDefault(); play(); }
-  else if (event.key === 'ArrowRight') { event.preventDefault(); advance(); }
+  else if (event.key === 'ArrowRight') { event.preventDefault(); advance(true); }
   else if (event.key === 'ArrowLeft') { event.preventDefault(); back(); }
 };
-$('speedLabel').textContent = `${$('speed').value} ms`;
+
+initClusterSvg();
 renderTabs();
-render();
+render(false);
+
+// Auto-play on load as visual hook (respecting prefers-reduced-motion; pauses cleanly on user interaction).
+if (!reducedMotion()) {
+  autoPlayPending = setTimeout(() => {
+    autoPlayPending = null;
+    if (!playing && scenario === 0 && index === 0) play();
+  }, 450);
+}
 </script>
 </body>
 </html>
