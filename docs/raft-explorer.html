@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0d11">
+<meta name="description" content="raft-kv: deterministic Rust Raft simulator traces. Step through leader election, log replication, leader failover, and network partition.">
+<title>raft-kv | Raft Trace Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230B0D11'/%3E%3Ccircle cx='16' cy='8.5' r='3' fill='%2386C5A2'/%3E%3Ccircle cx='9' cy='21.5' r='2.5' fill='none' stroke='%2398A2B3' stroke-width='1.8'/%3E%3Ccircle cx='23' cy='21.5' r='2.5' fill='none' stroke='%2398A2B3' stroke-width='1.8'/%3E%3Cline x1='14.5' y1='11.2' x2='10.4' y2='19.2' stroke='%2386C5A2' stroke-width='1.5' stroke-opacity='.7'/%3E%3Cline x1='17.5' y1='11.2' x2='21.6' y2='19.2' stroke='%2386C5A2' stroke-width='1.5' stroke-opacity='.7'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d11;
+    --surface: #12151d;
+    --surface-2: #171b24;
+    --surface-3: #1f2532;
+    --line: rgba(255, 255, 255, 0.08);
+    --line-soft: rgba(255, 255, 255, 0.05);
+    --line-strong: rgba(255, 255, 255, 0.15);
+    --ink: #f1f3f7;
+    --ink-2: #cad0dc;
+    --secondary: #98a2b3;
+    --muted: #7c8698;
+    --faint: #555f71;
+    --good: #86c5a2;
+    --good-bg: rgba(134, 197, 162, 0.12);
+    --good-border: rgba(134, 197, 162, 0.34);
+    --warn: #d9b46a;
+    --warn-bg: rgba(217, 180, 106, 0.12);
+    --warn-border: rgba(217, 180, 106, 0.34);
+    --bad: #e3847d;
+    --bad-bg: rgba(227, 132, 125, 0.12);
+    --bad-border: rgba(227, 132, 125, 0.34);
+    --info: #85afdc;
+    --info-bg: rgba(133, 175, 220, 0.10);
+    --info-border: rgba(133, 175, 220, 0.30);
+    --sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink-2);
+    font: 14px/1.56 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-image:
+      radial-gradient(ellipse 920px 420px at 50% -140px, rgba(134, 197, 162, 0.055), transparent 72%),
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.032) 1px, transparent 0);
+    background-size: 100% 100%, 28px 28px;
+    background-attachment: fixed;
+    min-height: 100vh;
+  }
+
+  button, input { font: inherit; color: inherit; }
+
+  :focus-visible {
+    outline: 2px solid var(--good);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Minimalist sticky topbar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(11, 13, 17, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .topbar-inner {
+    width: min(100% - 36px, 1140px);
+    margin: 0 auto;
+    height: 52px;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 18px;
+  }
+
+  .topbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+  }
+
+  .wordmark {
+    font: 600 14.5px/1 var(--mono);
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .wordmark-dot { color: var(--good); }
+
+  .topbar-tag {
+    font: 400 11.5px/1 var(--mono);
+    color: var(--faint);
+  }
+
+  .tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    margin: 0 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 12px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: 500 13px/1 var(--sans);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 120ms ease-out;
+  }
+  .tab:hover { color: var(--ink-2); }
+  .tab.active { color: var(--ink); }
+  .tab.active::after {
+    content: "";
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 0;
+    height: 2px;
+    background: var(--good);
+    border-radius: 2px 2px 0 0;
+  }
+  .tab-idx {
+    font: 500 10.5px/1 var(--mono);
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .tab.active .tab-idx { color: var(--muted); }
+
+  .topbar-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    flex: none;
+  }
+
+  .nav-link {
+    font: 400 12px/1 var(--mono);
+    color: var(--muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 120ms ease-out;
+  }
+  .nav-link:hover { color: var(--ink); }
+
+  .nav-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--line-strong);
+  }
+
+  main {
+    width: min(100% - 36px, 1140px);
+    margin: 0 auto;
+    padding: 24px 0 48px;
+  }
+
+  /* Header */
+  .hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 14px 24px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    margin: 0 0 5px;
+    font-size: clamp(21px, 2.2vw, 25px);
+    line-height: 1.18;
+    letter-spacing: -0.03em;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .description {
+    margin: 0;
+    max-width: 76ch;
+    color: var(--secondary);
+    font-size: 13.5px;
+    line-height: 1.54;
+  }
+
+  /* Transport strip */
+  .transport {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 12px;
+    margin: 0 0 12px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  }
+
+  .btn-group {
+    display: inline-flex;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+
+  .control {
+    font: 500 12px/1 var(--mono);
+    color: var(--ink-2);
+    background: transparent;
+    border: 0;
+    border-right: 1px solid var(--line);
+    padding: 7px 11px;
+    cursor: pointer;
+    transition: background 110ms ease-out, color 110ms ease-out;
+  }
+  .control:last-child { border-right: 0; }
+  .control:hover:not(:disabled) { background: var(--surface-3); color: var(--ink); }
+  .control.is-primary { color: var(--good); }
+  .control:disabled { opacity: 0.36; cursor: default; }
+
+  .scrubber-wrap {
+    flex: 1 1 180px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 150px;
+    padding: 0 4px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface-3);
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    background: var(--good);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 1px var(--good-border);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    background: var(--good);
+    border: 2px solid var(--bg);
+  }
+
+  #scrubber { width: 100%; }
+  #speed { width: 84px; }
+
+  .speed-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding-left: 8px;
+    border-left: 1px solid var(--line);
+  }
+  .speed-box label,
+  .speed-label {
+    font: 400 11px/1 var(--mono);
+    color: var(--muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .counters {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding-left: 10px;
+    border-left: 1px solid var(--line);
+    font: 400 11.5px/1 var(--mono);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .counters b { color: var(--ink); font-weight: 600; }
+
+  /* Active event narrative */
+  .step-event {
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--good);
+    background: var(--surface);
+    border-radius: 6px;
+    font-size: 13.5px;
+    color: var(--ink);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .step-event-badge {
+    flex: none;
+    font: 500 10.5px/1 var(--mono);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 3px 6px;
+    border-radius: 3px;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+
+  /* Board */
+  .board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 288px;
+    gap: 14px;
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .panel-title {
+    margin: 0;
+    font: 600 10.5px/1 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font: 400 11px/1 var(--mono);
+    color: var(--muted);
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    display: inline-block;
+  }
+  .swatch.stored { border: 1px dashed var(--line-strong); background: transparent; }
+  .swatch.committed { border: 1.5px solid var(--good); background: transparent; }
+  .swatch.applied { border: 1px solid var(--good-border); background: rgba(134, 197, 162, 0.24); }
+
+  /* Compact cluster topology strip */
+  .topo-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+    border: 1px solid var(--line-soft);
+    border-radius: 6px;
+    background: var(--bg);
+  }
+
+  .topo-svg {
+    display: block;
+    width: 340px;
+    max-width: 100%;
+    height: 52px;
+  }
+
+  .topo-stats {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    font: 400 11.5px/1 var(--mono);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .topo-stats b { color: var(--ink); font-weight: 600; }
+  .topo-quorum-ok { color: var(--good); }
+  .topo-quorum-warn { color: var(--warn); }
+
+  /* Client strip */
+  .client {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface-2);
+    margin: 0 0 12px;
+    font: 400 12px/1.4 var(--mono);
+  }
+  .client.hidden { display: none; }
+  .client .k {
+    color: var(--muted);
+    text-transform: uppercase;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+  }
+  .client .cmd { color: var(--ink); font-weight: 500; }
+  .client .st { margin-left: auto; text-align: right; font-weight: 500; }
+  .client.waiting { border-left: 3px solid var(--warn); }
+  .client.waiting .st { color: var(--warn); }
+  .client.committed { border-left: 3px solid var(--good); }
+  .client.committed .st { color: var(--good); }
+  .client.refused { border-left: 3px solid var(--bad); }
+  .client.refused .st { color: var(--bad); }
+
+  /* Replicated log matrix */
+  .node, .ruler-row {
+    display: grid;
+    grid-template-columns: 132px 116px minmax(0, 1fr) 74px;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border: 1px solid var(--line-soft);
+    border-radius: 6px;
+    background: var(--surface-2);
+  }
+  .node + .node { margin-top: 5px; }
+  .node.is-leader { border-color: var(--good-border); background: rgba(134, 197, 162, 0.045); }
+  .node.is-stopped { opacity: 0.52; border-style: dashed; }
+  .ruler-row {
+    border-color: transparent;
+    background: transparent;
+    padding: 0 10px 4px;
+    color: var(--faint);
+    font: 500 10.5px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .ident { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .nid { font: 500 12px/1 var(--mono); color: var(--ink); white-space: nowrap; }
+
+  .role {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: 600 9.5px/1 var(--mono);
+    letter-spacing: 0.05em;
+    padding: 2px 5px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    white-space: nowrap;
+  }
+  .role.leader { color: var(--good); background: var(--good-bg); border-color: var(--good-border); }
+  .role.candidate { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-border); }
+  .role.follower { color: var(--muted); }
+  .role.stopped { color: var(--bad); background: var(--bad-bg); border-color: var(--bad-border); }
+
+  .meta {
+    font: 400 11px/1.45 var(--mono);
+    color: var(--muted);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cells { display: flex; flex-wrap: nowrap; gap: 5px; padding: 1px 0; overflow-x: auto; scrollbar-width: none; }
+  .cells::-webkit-scrollbar { display: none; }
+  .cell {
+    flex: 1 1 78px;
+    min-width: 72px;
+    max-width: 108px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    padding: 0 7px;
+    border-radius: 4px;
+    border: 1px dashed var(--line-strong);
+    background: rgba(255, 255, 255, 0.015);
+    color: var(--ink-2);
+    font: 400 10.5px/1 var(--mono);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cell.committed { border-style: solid; border-color: var(--good); color: var(--ink); }
+  .cell.applied { border-style: solid; border-color: var(--good-border); background: var(--good-bg); color: var(--good); font-weight: 500; }
+  .cell.ruler { border-color: transparent; background: transparent; justify-content: center; padding: 0; color: var(--faint); height: 18px; }
+
+  .empty { font: 400 11px/25px var(--mono); color: var(--faint); }
+
+  .counts {
+    text-align: right;
+    font: 400 11px/1.55 var(--mono);
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .counts span { display: block; }
+  .counts b { color: var(--ink); font-weight: 600; }
+
+  /* Event log */
+  .events-panel {
+    max-height: 520px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .events {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 140px;
+    margin-top: 8px;
+  }
+
+  .event {
+    width: 100%;
+    text-align: left;
+    border: 0;
+    border-bottom: 1px solid var(--line-soft);
+    background: transparent;
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 10px;
+    padding: 7px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.46;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 100ms ease-out, color 100ms ease-out;
+  }
+  .event:hover { background: var(--surface-2); color: var(--ink-2); }
+  .event:last-child { border-bottom: 0; }
+  .event time {
+    font: 400 11px/1.46 var(--mono);
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .event.note { color: var(--ink-2); }
+  .event.note time { color: var(--good); }
+  .event.is-current {
+    background: var(--surface-2);
+    color: var(--ink);
+    box-shadow: inset 2px 0 0 var(--good);
+  }
+
+  /* Footer */
+  .colophon {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .colophon p { margin: 0; max-width: 70ch; }
+  .keys {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font: 400 11px/1 var(--mono);
+    color: var(--muted);
+  }
+  kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 19px;
+    padding: 0 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    background: var(--surface-2);
+    color: var(--ink-2);
+    font: 500 10px/1 var(--mono);
+  }
+
+  @media (max-width: 980px) {
+    .board { grid-template-columns: 1fr; }
+    .events-panel { max-height: 360px; }
+    .topbar-inner { height: auto; min-height: 52px; padding-block: 8px; flex-wrap: wrap; }
+    .tabs { margin: 0; }
+    .tab { padding: 8px 10px; }
+  }
+
+  @media (max-width: 760px) {
+    .topbar-tag { display: none; }
+    .node { grid-template-columns: 1fr auto; grid-template-areas: "ident counts" "meta meta" "cells cells"; }
+    .node .ident { grid-area: ident; }
+    .node .meta { grid-area: meta; }
+    .node .cells { grid-area: cells; }
+    .node .counts { grid-area: counts; }
+    .ruler-row { display: none; }
+    .counters { margin-left: 0; padding-left: 0; border-left: 0; width: 100%; }
+    .speed-box { padding-left: 0; border-left: 0; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="topbar-brand">
+      <span class="wordmark">raft-kv<span class="wordmark-dot">.</span></span>
+      <span class="topbar-tag">Rust simulator traces</span>
+    </div>
+    <nav class="tabs" id="scenarios" aria-label="Scenarios"></nav>
+    <div class="topbar-links">
+      <a class="nav-link" href="https://wheevu.dev/software">&larr; Portfolio</a>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <a class="nav-link" href="https://github.com/stra-ta/raft-kv" target="_blank" rel="noreferrer">GitHub &#8599;</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div>
+      <h1>Watch a Raft cluster agree</h1>
+      <p class="description" id="description"></p>
+    </div>
+  </section>
+
+  <div class="transport">
+    <div class="btn-group" role="group" aria-label="Playback controls">
+      <button type="button" class="control" id="reset" title="Back to the first sample">Reset</button>
+      <button type="button" class="control" id="back" title="Previous sample">Back</button>
+      <button type="button" class="control is-primary" id="play" title="Play or pause">Play</button>
+      <button type="button" class="control" id="step" title="Next sample">Step</button>
+    </div>
+    <div class="scrubber-wrap">
+      <input id="scrubber" type="range" min="0" max="1" value="0" aria-label="Trace step scrubber">
+    </div>
+    <div class="speed-box">
+      <label for="speed">Speed</label>
+      <input id="speed" type="range" min="100" max="1600" value="600" step="100">
+      <span class="speed-label" id="speedLabel">600 ms</span>
+    </div>
+    <div class="counters">
+      <span>t = <b id="time">0 ms</b></span>
+      <span>step <b id="position">1 / 1</b></span>
+    </div>
+  </div>
+
+  <div class="step-event">
+    <span id="currentEvent">initial state</span>
+    <span class="step-event-badge" id="stepBadge">tick 0</span>
+  </div>
+
+  <div class="board">
+    <section class="panel">
+      <div class="panel-head">
+        <h2 class="panel-title">Cluster &amp; Replicated Log</h2>
+        <div class="legend" aria-label="Log entry state legend">
+          <span class="legend-item"><span class="swatch stored"></span>stored</span>
+          <span class="legend-item"><span class="swatch committed"></span>committed</span>
+          <span class="legend-item"><span class="swatch applied"></span>applied</span>
+        </div>
+      </div>
+
+      <div class="topo-strip" aria-label="Cluster topology summary">
+        <svg class="topo-svg" id="topoSvg" viewBox="0 0 340 52" role="img" aria-label="Five-node Raft cluster topology"></svg>
+        <div class="topo-stats" id="topoStats"></div>
+      </div>
+
+      <div class="client hidden" id="clientStrip"></div>
+      <div id="ruler"></div>
+      <div id="nodes"></div>
+    </section>
+
+    <aside class="panel events-panel">
+      <div class="panel-head" style="margin-bottom:4px;">
+        <h2 class="panel-title">Event log</h2>
+        <span class="step-event-badge">click to jump</span>
+      </div>
+      <div class="events" id="events"></div>
+    </aside>
+  </div>
+
+  <footer class="colophon">
+    <p>Four deterministic runs recorded from the Rust simulator (simulated ms). Stop and restart preserve in-memory state; disk crash recovery is verified in process-level tests.</p>
+    <span class="keys"><kbd>&larr;</kbd><kbd>&rarr;</kbd> step <kbd>Space</kbd> play</span>
+  </footer>
+</main>
+<script>
+const traces = [{"name":"Election","description":"With no leader, nothing can be decided, so the first job is to choose one. Every node runs a timer of random length; when a timer fires, that node asks the others to vote for it, and each node votes at most once per round. Votes from more than half the cluster make it leader for the next term, and its first act is to send heartbeats that keep everyone else's timers from firing. The blank entry it writes marks the start of its term.","samples":[{"time_ms":0,"note":"five machines, no leader, each one waiting for a different random time","nodes":[{"id":0,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":0,"voted_for":null,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Candidate","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":[],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false}],"client":null},{"time_ms":175,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":0,"applied":0,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":225,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":325,"note":"the leader's blank entry is committed and applied on every node","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null}]},{"name":"Write","description":"A client asks the leader to set foo to bar. The leader writes the request into its own log first, then sends it out to the others. Once more than half the logs hold it, the entry is committed: the decision is final, and no later leader can undo it. Each node then applies the entry to its own data, in log order, and the client is answered once the leader has done so. Followers often hear about the commit one heartbeat later, so an entry can sit stored on their rows for a moment before it turns green.","samples":[{"time_ms":0,"note":"node-4 leads; its first blank entry is committed and applied everywhere","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"client asks node-4 to set foo=bar","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":"more than half the nodes hold set foo=bar, so it is committed; node-4 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":"all five nodes have applied set foo=bar to their own data","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}}]},{"name":"Failover","description":"The leader dies after committing a write. The other four stop hearing heartbeats, hold a new election, and commit a second write under a new leader in a higher term. When the old leader is switched back on, it is behind, and the new leader sends it the entries it missed. The committed write survives the death of the node that first accepted it, because more than half of the cluster already stored it.","samples":[{"time_ms":0,"note":"node-4 leads; its first blank entry is committed","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"client asks node-4 to set foo=bar","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":"more than half the nodes hold set foo=bar, so it is committed; node-4 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":"all five nodes have applied set foo=bar to their own data","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":50,"note":"node-4 is killed; it stops sending and answering until it is switched back on","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Candidate","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":"node-1 takes over in a new term, and the committed write survives","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set foo=bar","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":"client asks node-1 to set baz=qux","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":498,"note":"more than half the nodes hold set baz=qux, so it is committed; node-1 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":2,"applied":2,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":true}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1499,"note":"node-4 is switched back on and has to fetch what it missed","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1500,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set foo=bar"],"commit":2,"applied":2,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1548,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1548,"note":"every node agrees on both writes","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":1,"role":"Leader","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":3,"role":"Follower","term":2,"voted_for":1,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set foo=bar","noop","set baz=qux"],"commit":4,"applied":4,"stopped":false}],"client":{"label":"set baz=qux","status":"committed","elapsed_ms":0,"detail":null}}]},{"name":"Partition","description":"The leader is cut off from the other four. It keeps taking writes because nothing tells it that it is alone, but an entry can commit only with a majority, so this one never will. The four connected nodes notice the silence, elect a new leader, and commit their own write. When the split heals, the new leader's log wins and the stranded entry is replaced, because more than half of the cluster never had it.","samples":[{"time_ms":0,"note":"node-4 leads in term 1; its first blank entry is committed","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"node-4 is cut off: it can no longer reach the other four","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":null},{"time_ms":0,"note":"client asks node-4 to set lost to v","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":0,"note":"node-4 writes it into its own log as entry 2, but there is nobody to copy it to","nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Leader","term":1,"voted_for":4,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":300,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":300,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":1,"voted_for":4,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Candidate","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":"with node-4 still cut off, the other four move on under node-3","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"waiting","elapsed_ms":426,"detail":null}},{"time_ms":426,"note":"set lost=v never reaches a majority, so it never commits","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set lost=v","status":"refused","elapsed_ms":426,"detail":"no majority, never committed"}},{"time_ms":426,"note":"client asks node-3 to set kept=k","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"waiting","elapsed_ms":0,"detail":null}},{"time_ms":426,"note":"more than half the nodes hold set kept=k, so it is committed; node-3 applied it and answered the client","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":1,"applied":1,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1427,"note":"the split heals; node-4 now has to catch up","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":1,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","set lost=v"],"commit":1,"applied":1,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1476,"note":null,"nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}},{"time_ms":1476,"note":"all five nodes agree on set kept=k, and set lost=v is gone","nodes":[{"id":0,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":1,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":2,"role":"Follower","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":3,"role":"Leader","term":2,"voted_for":3,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false},{"id":4,"role":"Follower","term":2,"voted_for":null,"log":["noop","noop","set kept=k"],"commit":3,"applied":3,"stopped":false}],"client":{"label":"set kept=k","status":"committed","elapsed_ms":0,"detail":null}}]}];
+let scenario = 0, index = 0, playing = false, timer = null;
+const $ = id => document.getElementById(id);
+const esc = text => String(text).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+
+const clientText = client => {
+  if (client.status === 'waiting') return 'waiting for a majority';
+  if (client.status === 'committed') return client.elapsed_ms === 0 ? 'committed under 1 ms' : `committed in ${client.elapsed_ms} ms`;
+  return client.detail || 'no answer';
+};
+const logName = entry => entry === 'noop' ? 'a blank entry' : entry;
+
+function eventFor(sample, previous) {
+  if (sample.note) return sample.note;
+  if (!previous) return 'initial state';
+  const changes = [];
+  sample.nodes.forEach((node, i) => {
+    const old = previous.nodes[i];
+    if (!old) return;
+    if (node.stopped && !old.stopped) { changes.push(`node-${node.id} stops taking part`); return; }
+    if (!node.stopped && old.stopped) { changes.push(`node-${node.id} comes back`); return; }
+    if (node.role !== old.role) {
+      if (node.role === 'Candidate') changes.push(`node-${node.id} asks the others to vote for it (term ${node.term})`);
+      else if (node.role === 'Leader') changes.push(`node-${node.id} wins the vote and leads term ${node.term}`);
+      else changes.push(`node-${node.id} steps down`);
+    } else if (node.term !== old.term) {
+      changes.push(`node-${node.id} moves up to term ${node.term}`);
+    }
+    node.log.forEach((entry, at) => {
+      if (old.log[at] !== undefined && old.log[at] !== entry) changes.push(`node-${node.id} replaces entry ${at + 1} with ${logName(entry)}`);
+    });
+    if (node.log.length > old.log.length) changes.push(`node-${node.id} adds ${node.log.slice(old.log.length).map(logName).join(', ')}`);
+    if (node.voted_for !== old.voted_for && node.voted_for !== null && node.role !== 'Leader' && node.role !== 'Candidate') changes.push(`node-${node.id} votes for node-${node.voted_for}`);
+    if (node.commit !== old.commit) changes.push(`node-${node.id} commits through entry ${node.commit}`);
+    else if (node.applied !== old.applied) changes.push(`node-${node.id} applies through entry ${node.applied}`);
+  });
+  if (sample.client && (!previous.client || sample.client.label !== previous.client.label || sample.client.status !== previous.client.status)) {
+    changes.push(`client ${sample.client.label}: ${clientText(sample.client)}`);
+  }
+  return changes.join(' · ') || 'heartbeats keep everyone in sync';
+}
+
+function traceWidth(trace) {
+  return Math.max(0, ...trace.samples.map(sample => sample.nodes.reduce((max, node) => Math.max(max, node.log.length), 0)));
+}
+
+function nodeHtml(node) {
+  const cells = node.log.length
+    ? node.log.map((entry, at) => {
+        const position = at + 1;
+        const state = position <= node.applied ? 'applied' : position <= node.commit ? 'committed' : 'stored';
+        return `<span class="cell ${state}" title="index ${position}: ${esc(entry === 'noop' ? 'blank entry (noop)' : entry)}">${esc(entry)}</span>`;
+      }).join('')
+    : '<span class="empty">no entries</span>';
+  const role = node.stopped
+    ? '<span class="role stopped">STOPPED</span>'
+    : `<span class="role ${node.role.toLowerCase()}">${node.role.toUpperCase()}</span>`;
+  const hold = node.role === 'Leader' || node.voted_for === null
+    ? `term ${node.term}`
+    : `term ${node.term} · vote n${node.voted_for}`;
+  const label = `node-${node.id}, ${node.stopped ? 'stopped' : node.role.toLowerCase()}, term ${node.term}, ${node.log.length} log entries, commit ${node.commit}, applied ${node.applied}`;
+  const isLeader = !node.stopped && node.role === 'Leader';
+  return `<article class="node${node.stopped ? ' is-stopped' : ''}${isLeader ? ' is-leader' : ''}" aria-label="${esc(label)}">
+    <div class="ident"><span class="nid">node-${node.id}</span>${role}</div>
+    <div class="meta">${hold}</div>
+    <div class="cells">${cells}</div>
+    <div class="counts"><span>commit <b>${node.commit}</b></span><span>applied <b>${node.applied}</b></span></div>
+  </article>`;
+}
+
+function renderTopology(sample) {
+  const nodes = sample.nodes;
+  const active = nodes.filter(n => !n.stopped);
+  const leaders = active.filter(n => n.role === 'Leader');
+  const candidates = active.filter(n => n.role === 'Candidate');
+  const maxTerm = Math.max(0, ...nodes.map(n => n.term));
+  const quorumNeed = Math.floor(nodes.length / 2) + 1;
+
+  const xs = nodes.map((_, i) => 28 + i * 71);
+  const cy = 28;
+  const links = [];
+  if (leaders.length) {
+    leaders.forEach(ldr => {
+      const lx = xs[ldr.id];
+      active.forEach(peer => {
+        if (peer.id === ldr.id) return;
+        const px = xs[peer.id];
+        const sameTerm = peer.term === ldr.term;
+        const arcY = sameTerm ? 7 : 46;
+        links.push(`<path d="M ${lx} ${cy} Q ${(lx + px) / 2} ${arcY} ${px} ${cy}" fill="none" stroke="${sameTerm ? '#86c5a2' : '#555f71'}" stroke-opacity="${sameTerm ? '0.45' : '0.25'}" stroke-width="1.25"${sameTerm ? '' : ' stroke-dasharray="3 3"'}/>`);
+      });
+    });
+  } else if (candidates.length) {
+    candidates.forEach(cand => {
+      const cx = xs[cand.id];
+      active.forEach(peer => {
+        if (peer.id === cand.id) return;
+        const px = xs[peer.id];
+        const voted = peer.voted_for === cand.id && peer.term === cand.term;
+        links.push(`<path d="M ${cx} ${cy} Q ${(cx + px) / 2} 8 ${px} ${cy}" fill="none" stroke="${voted ? '#d9b46a' : '#555f71'}" stroke-opacity="${voted ? '0.55' : '0.22'}" stroke-width="1.2" stroke-dasharray="3 2"/>`);
+      });
+    });
+  }
+
+  const circles = nodes.map((n, i) => {
+    const x = xs[i];
+    let fill = '#171b24', stroke = '#555f71', text = '#98a2b3';
+    if (n.stopped) { fill = 'rgba(227,132,125,0.12)'; stroke = '#e3847d'; text = '#e3847d'; }
+    else if (n.role === 'Leader') { fill = 'rgba(134,197,162,0.18)'; stroke = '#86c5a2'; text = '#86c5a2'; }
+    else if (n.role === 'Candidate') { fill = 'rgba(217,180,106,0.16)'; stroke = '#d9b46a'; text = '#d9b46a'; }
+    const ring = !n.stopped && n.role === 'Leader'
+      ? `<circle cx="${x}" cy="${cy}" r="16" fill="none" stroke="#86c5a2" stroke-opacity="0.28" stroke-width="1"/>`
+      : '';
+    const dash = n.stopped ? ' stroke-dasharray="3 2"' : '';
+    return `${ring}<circle cx="${x}" cy="${cy}" r="12" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text x="${x}" y="${cy + 3.5}" text-anchor="middle" fill="${text}" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600">n${n.id}</text>`;
+  }).join('');
+
+  $('topoSvg').innerHTML = links.join('') + circles;
+
+  const leaderLabel = leaders.length ? leaders.map(l => `node-${l.id}`).join(', ') : 'none';
+  const quorumClass = active.length >= quorumNeed ? 'topo-quorum-ok' : 'topo-quorum-warn';
+  $('topoStats').innerHTML = `
+    <span>term <b>${maxTerm}</b></span>
+    <span>leader <b>${esc(leaderLabel)}</b></span>
+    <span>online <b class="${quorumClass}">${active.length}/${nodes.length}</b></span>
+  `;
+}
+
+function renderTabs() {
+  $('scenarios').innerHTML = traces.map((trace, i) =>
+    `<button type="button" class="tab${i === scenario ? ' active' : ''}" data-scenario="${i}" aria-pressed="${i === scenario}"><span class="tab-idx">${String(i + 1).padStart(2, '0')}</span>${esc(trace.name)}</button>`
+  ).join('');
+}
+
+function render() {
+  const trace = traces[scenario];
+  const sample = trace.samples[index];
+  const previous = trace.samples[index - 1];
+
+  $('description').textContent = trace.description;
+  $('currentEvent').textContent = eventFor(sample, previous);
+  $('stepBadge').textContent = `t = ${sample.time_ms} ms`;
+  $('time').textContent = `${sample.time_ms} ms`;
+  $('position').textContent = `${index + 1} / ${trace.samples.length}`;
+
+  const scrubber = $('scrubber');
+  scrubber.max = String(Math.max(0, trace.samples.length - 1));
+  scrubber.value = String(index);
+
+  $('back').disabled = index === 0;
+  $('step').disabled = index === trace.samples.length - 1;
+  $('play').textContent = playing ? 'Pause' : 'Play';
+
+  const strip = $('clientStrip');
+  if (sample.client) {
+    strip.className = `client ${sample.client.status}`;
+    strip.innerHTML = `<span class="k">client</span><span class="cmd">${esc(sample.client.label)}</span><span class="st">${esc(clientText(sample.client))}</span>`;
+  } else {
+    strip.className = 'client hidden';
+    strip.innerHTML = '';
+  }
+
+  renderTopology(sample);
+
+  const width = traceWidth(trace);
+  $('ruler').innerHTML = width
+    ? `<div class="ruler-row"><div class="ident">node</div><div class="meta">term / vote</div><div class="cells">${Array.from({ length: width }, (_, i) => `<span class="cell ruler">#${i + 1}</span>`).join('')}</div><div class="counts">state</div></div>`
+    : '';
+  $('nodes').innerHTML = sample.nodes.map(nodeHtml).join('');
+  $('events').innerHTML = trace.samples.slice(0, index + 1).map((entry, i) => {
+    const text = eventFor(entry, trace.samples[i - 1]);
+    return `<button type="button" class="event${entry.note ? ' note' : ''}${i === index ? ' is-current' : ''}" data-step-idx="${i}"><time>${entry.time_ms} ms</time><span>${esc(text)}</span></button>`;
+  }).reverse().join('');
+}
+
+function stop() {
+  if (timer) { clearInterval(timer); timer = null; }
+  playing = false;
+  $('play').textContent = 'Play';
+}
+
+function advance() {
+  if (index < traces[scenario].samples.length - 1) {
+    index += 1;
+    render();
+  } else {
+    stop();
+  }
+}
+
+function back() {
+  if (index > 0) {
+    index -= 1;
+    render();
+  }
+}
+
+function play() {
+  if (playing) { stop(); return; }
+  if (index === traces[scenario].samples.length - 1) index = 0;
+  playing = true;
+  timer = setInterval(advance, Number($('speed').value));
+  render();
+}
+
+function select(next) {
+  stop();
+  scenario = next;
+  index = 0;
+  renderTabs();
+  render();
+}
+
+$('scenarios').onclick = event => {
+  const button = event.target.closest('button[data-scenario]');
+  if (!button) return;
+  select(Number(button.dataset.scenario));
+};
+$('events').onclick = event => {
+  const row = event.target.closest('button[data-step-idx]');
+  if (!row) return;
+  stop();
+  index = Number(row.dataset.stepIdx);
+  render();
+};
+$('scrubber').oninput = event => {
+  stop();
+  index = Number(event.target.value);
+  render();
+};
+$('play').onclick = play;
+$('step').onclick = advance;
+$('back').onclick = back;
+$('reset').onclick = () => { stop(); index = 0; render(); };
+$('speed').oninput = event => {
+  $('speedLabel').textContent = `${event.target.value} ms`;
+  if (playing) {
+    clearInterval(timer);
+    timer = setInterval(advance, Number(event.target.value));
+  }
+};
+document.onkeydown = event => {
+  if (event.target && event.target.closest && event.target.closest('button, input, select, textarea')) return;
+  if (event.key === ' ') { event.preventDefault(); play(); }
+  else if (event.key === 'ArrowRight') { event.preventDefault(); advance(); }
+  else if (event.key === 'ArrowLeft') { event.preventDefault(); back(); }
+};
+$('speedLabel').textContent = `${$('speed').value} ms`;
+renderTabs();
+render();
+</script>
+</body>
+</html>
