@@ -709,16 +709,56 @@
   }
 
   @media (max-width: 820px) {
-    .walkthrough-stack { grid-template-columns: 1fr; }
-    .topbar-inner { height: auto; min-height: 50px; padding-block: 8px; flex-wrap: wrap; }
-    .tabs { margin: 0; }
-    .tab { padding: 8px 10px; }
-    .node-row { grid-template-columns: 1fr auto; grid-template-areas: "ident counts" "meta meta" "cells cells"; }
+    .walkthrough-stack { grid-template-columns: 1fr; gap: 10px; }
+    .topbar-inner {
+      width: min(100% - 24px, 980px);
+      height: auto;
+      min-height: 0;
+      padding-block: 7px 0;
+      flex-wrap: wrap;
+      row-gap: 4px;
+      column-gap: 10px;
+    }
+    .wordmark { order: 1; font-size: 13.5px; }
+    .topbar-links { order: 2; margin-left: auto; gap: 10px; }
+    .nav-link { font-size: 11px; }
+    .tabs {
+      order: 3;
+      flex: 1 0 100%;
+      margin: 0;
+      justify-content: space-between;
+      border-top: 1px solid var(--line-soft);
+      padding-top: 2px;
+    }
+    .tab { padding: 7px 6px; font-size: 11.5px; }
+    .tab.active::after { left: 4px; right: 4px; }
+    main { width: min(100% - 24px, 980px); padding: 16px 0 42px; }
+    .hero { margin-bottom: 14px; }
+    h1 { font-size: clamp(1.45rem, 6.2vw, 1.95rem); margin-bottom: 5px; }
+    .deck { font-size: 12.5px; line-height: 1.45; }
+    .stage-hud { padding: 8px 12px; gap: 8px; }
+    .hud-metrics { gap: 12px; font-size: 11px; }
+    .stage-caption { padding: 8px 12px; font-size: 12px; }
+    .transport { padding: 9px 12px; gap: 8px; }
+    .transport button { padding: 5px 9px; font-size: 11px; }
+    .time-readout { font-size: 10.5px; }
+    .ledger { padding: 11px 12px; }
+    .node-row {
+      padding: 8px 10px;
+      font-size: 11.5px;
+      grid-template-columns: 1fr auto;
+      grid-template-areas: "ident counts" "meta meta" "cells cells";
+    }
     .node-row .ident { grid-area: ident; }
     .node-row .meta { grid-area: meta; }
     .node-row .cells { grid-area: cells; }
     .node-row .counts { grid-area: counts; }
     .ruler-row { display: none; }
+    .walkthrough-card { padding: 12px; }
+    .walkthrough-card h3 { font-size: 13px; }
+    .walkthrough-card p { font-size: 12px; }
+    .colophon { font-size: 11px; }
+    .keys { display: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -844,9 +884,9 @@ const CLIENT_POS = { x: 106, y: 184 };
 const PARTITION_X = 640;
 
 const SPEEDS = [
-  { label: '0.6x', ms: 900 },
-  { label: '1x', ms: 560 },
-  { label: '2x', ms: 280 },
+  { label: '0.6x', ms: 1320 },
+  { label: '1x', ms: 840 },
+  { label: '2x', ms: 420 },
 ];
 
 let scenario = 0;
@@ -1101,7 +1141,7 @@ function initClusterSvg() {
 }
 
 // Smooth 60fps packet animation along an SVG quadratic Bezier path.
-function spawnPacket(fromPt, toPt, color, { duration = 430, delay = 0, bend = 0.14, bounce = false } = {}) {
+function spawnPacket(fromPt, toPt, color, { duration = 640, delay = 0, bend = 0.14, bounce = false } = {}) {
   if (reducedMotion()) return;
   const pathStr = quadPath(fromPt, toPt, bend);
   const ghostPath = svgEl('path', {
@@ -1155,7 +1195,7 @@ function spawnImpact(pt, color) {
     .onfinish = () => g.remove();
 }
 
-function spawnRing(pt, color, { fromR = 30, toR = 64, duration = 520, delay = 0 } = {}) {
+function spawnRing(pt, color, { fromR = 30, toR = 64, duration = 760, delay = 0 } = {}) {
   if (reducedMotion()) return;
   const ring = svgEl('circle', {
     cx: pt.x, cy: pt.y, r: fromR,
