@@ -438,12 +438,18 @@
     min-height: 430px;
   }
 
+  .stage-svg,
+  .stage-svg * {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   .stage-svg {
     display: block;
     width: 100%;
     height: auto;
     max-height: 510px;
-    user-select: none;
   }
 
   .iso-stage {
@@ -451,7 +457,13 @@
     touch-action: none;
   }
 
-  .iso-stage.is-orbiting { cursor: grabbing; }
+  .iso-stage.is-orbiting,
+  body.is-orbiting,
+  body.is-orbiting * {
+    cursor: grabbing !important;
+    user-select: none !important;
+    -webkit-user-select: none !important;
+  }
 
   .iso-node-hit { cursor: pointer; }
 
@@ -1252,8 +1264,13 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
     let sx = 0, sy = 0, syaw = 0, spitch = 0;
     let snapRaf = null;
 
+    document.addEventListener("selectstart", (e) => {
+      if (dragging) e.preventDefault();
+    });
+
     svg.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.button !== 1) return;
+      e.preventDefault();
       if (snapRaf) { cancelAnimationFrame(snapRaf); snapRaf = null; }
       dragging = true;
       moved = false;
@@ -1268,25 +1285,36 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
       const dx = e.clientX - sx;
       const dy = e.clientY - sy;
       if (!moved && Math.hypot(dx, dy) < 6) return;
-      moved = true;
-      svg.classList.add("is-orbiting");
+      e.preventDefault();
+      if (!moved) {
+        moved = true;
+        svg.classList.add("is-orbiting");
+        document.body.classList.add("is-orbiting");
+        window.getSelection?.()?.removeAllRanges();
+      }
       cam.yaw = syaw + dx * 0.0072;
       cam.pitch = Math.max(0.28, Math.min(0.88, spitch + dy * 0.0052));
       onUpdate();
     });
 
-    window.addEventListener("pointerup", () => {
+    const stopDrag = () => {
       if (!dragging) return;
       dragging = false;
       svg.classList.remove("is-orbiting");
+      document.body.classList.remove("is-orbiting");
       if (moved) {
         const swallow = (ev) => { ev.stopPropagation(); ev.preventDefault(); };
         svg.addEventListener("click", swallow, { capture: true, once: true });
         setTimeout(() => svg.removeEventListener("click", swallow, { capture: true }), 40);
       }
-    });
+    };
+    window.addEventListener("pointerup", stopDrag);
+    window.addEventListener("pointercancel", stopDrag);
+    window.addEventListener("blur", stopDrag);
 
-    svg.addEventListener("dblclick", () => {
+    svg.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      window.getSelection?.()?.removeAllRanges();
       if (prefersReducedMotion()) { cam.reset(); onUpdate(); return; }
       const y0 = cam.yaw, p0 = cam.pitch;
       const t0 = performance.now();
