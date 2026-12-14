@@ -905,7 +905,7 @@
   <main class="shell">
     <section class="hero">
       <h1>Consensus, in motion.</h1>
-      <p class="hero-deck" id="hero-deck">Five Raft servers electing a leader, replicating logs, and surviving partitions in 3D.</p>
+      <p class="hero-deck" id="hero-deck">Step through a deterministic Raft cluster from election to partition.</p>
     </section>
 
     <section class="card stage-card" aria-label="Interactive 3D Raft consensus stage">
@@ -2618,8 +2618,8 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
     badge.classList.toggle("is-sandbox", sbx);
 
     dom["hero-deck"].textContent = sbx
-      ? "Interactive 5-node Raft sandbox. Click any server monolith to kill, isolate behind a partition wall, or test ReadIndex."
-      : `Deterministic Rust simulator trace · ${currentTrace().name}. Drag the 3D stage to inspect server monoliths and rising log towers.`;
+      ? "Five-node Raft cluster in your browser. Click any server to fault, isolate, or read."
+      : "Step through a deterministic Raft cluster from election to partition.";
 
     const show3d = state.view === "3d";
     dom["iso-stage"].toggleAttribute("hidden", !show3d);
