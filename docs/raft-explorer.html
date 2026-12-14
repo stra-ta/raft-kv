@@ -1292,7 +1292,7 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
         document.body.classList.add("is-orbiting");
         window.getSelection?.()?.removeAllRanges();
       }
-      cam.yaw = syaw + dx * 0.0072;
+      cam.yaw = syaw - dx * 0.0072;
       cam.pitch = Math.max(0.28, Math.min(0.88, spitch + dy * 0.0052));
       onUpdate();
     });
