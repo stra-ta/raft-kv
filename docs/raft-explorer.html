@@ -882,9 +882,22 @@
   @media (max-width: 600px) {
     .shell { padding: 16px 12px 44px; gap: 12px; }
     .topbar-actions .prov-badge, .topbar-actions .topbar-sep { display: none; }
-    .mode-tab { font-size: 0.72rem; gap: 3px; }
+    .mode-tabs { justify-content: flex-start; }
+    .mode-tab { font-size: 0.72rem; gap: 3px; min-height: 36px; flex: 0 0 auto; }
     .stage-toolbar, .stage-dock { padding: 10px 12px; }
+    .stage-toolbar .seg-btn, .stage-toolbar .chip-btn { min-height: 36px; }
     .stage-viewport { min-height: 270px; }
+    .stage-viewport:has(.iso-stage:not([hidden])) { min-height: 0; }
+    .iso-stage:not([hidden]) { height: clamp(230px, 68vw, 350px); max-height: none; }
+    .iso-stage .stage-hint { visibility: hidden; }
+    .stage-viewport:has(.iso-stage:not([hidden]))::after {
+      content: "Drag to orbit · Reset Cam to restore";
+      display: block;
+      padding: 0 12px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
     .kbd-hint { display: none; }
     .ledger-row { grid-template-columns: 1fr; gap: 6px; }
     .field input { width: 82px; }
@@ -1262,6 +1275,7 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
     let dragging = false;
     let moved = false;
     let sx = 0, sy = 0, syaw = 0, spitch = 0;
+    let horizontalSign = -1;
     let snapRaf = null;
 
     document.addEventListener("selectstart", (e) => {
@@ -1278,6 +1292,8 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
       sy = e.clientY;
       syaw = cam.yaw;
       spitch = cam.pitch;
+      // Direct touch follows the finger; mouse/pen retain their orbit direction.
+      horizontalSign = e.pointerType === "touch" ? 1 : -1;
     });
 
     window.addEventListener("pointermove", (e) => {
@@ -1292,7 +1308,7 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
         document.body.classList.add("is-orbiting");
         window.getSelection?.()?.removeAllRanges();
       }
-      cam.yaw = syaw - dx * 0.0072;
+      cam.yaw = syaw + horizontalSign * dx * 0.0072;
       cam.pitch = Math.max(0.28, Math.min(0.88, spitch + dy * 0.0052));
       onUpdate();
     });
@@ -2651,6 +2667,7 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
 
     const show3d = state.view === "3d";
     dom["iso-stage"].toggleAttribute("hidden", !show3d);
+    dom["iso-stage"].setAttribute("viewBox", window.matchMedia("(max-width: 600px)").matches ? "100 0 720 460" : "0 0 920 460");
     dom["map-stage"].toggleAttribute("hidden", show3d);
     dom["reset-cam-btn"].hidden = !show3d;
 
@@ -2932,6 +2949,7 @@ const traces = [{"name":"Election","description":"With no leader, nothing can be
   document.addEventListener("DOMContentLoaded", () => {
     bindDom();
     wire();
+    window.matchMedia("(max-width: 600px)").addEventListener("change", () => renderAll({ keepFx: true }));
     renderAll({ animate: false });
     startPlayback();
   });
